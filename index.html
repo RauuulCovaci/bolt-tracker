@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ro" data-t="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bolt Tracker">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Bolt Business Tracker 2027</title>
+<style>
+:root{--bg:#fff;--cd:#f3f5f3;--tx:#000;--mu:#5f665f;--bd:#dfe3df;--g:#0f7a37;--gs:#e3f5ea;--w:#9a5b00;--r:#b42318}
+:root[data-t=dark]{--bg:#000;--cd:#121412;--tx:#fff;--mu:#8f978f;--bd:#242824;--g:#2fd16b;--gs:#0d2415;--w:#f5a623;--r:#ff6b5e}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 0}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px}
+h1{font-size:20px;font-weight:700;letter-spacing:-.02em}h1 b{color:var(--g)}
+h2{font-size:17px;margin:18px 0 8px}p,.mu{color:var(--mu);font-size:14px}
+main{padding:0 16px 110px;max-width:640px;margin:auto}
+.cd{background:var(--cd);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:10px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .cd{margin:0}
+.k{font-size:13px;color:var(--mu)}.v{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+.tg{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;margin-top:6px;font-weight:600}
+.re{background:var(--gs);color:var(--g)}.es{background:transparent;border:1px solid var(--w);color:var(--w)}.dv{background:var(--bd);color:var(--mu)}.dm{background:var(--w);color:#000}
+label{display:block;font-size:13px;color:var(--mu);margin:10px 0 0}
+input,select,textarea{width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:16px inherit}
+input[type=checkbox]{width:auto;margin-right:8px}textarea{height:90px;font-size:12px}
+button{font:600 15px inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--cd);color:var(--tx);margin:6px 6px 0 0;cursor:pointer}
+button.p{background:var(--g);color:#000;border-color:var(--g)}button.d{color:var(--r);border-color:var(--r)}
+.bn{margin:6px 16px;padding:10px 12px;border-radius:12px;background:var(--gs);color:var(--g);font-size:13px}
+.bn.warn{background:transparent;border:1px solid var(--w);color:var(--w)}.bn.bad{background:transparent;border:1px solid var(--r);color:var(--r)}
+.bn small{display:block;margin-top:4px;opacity:.85}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--bd);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav a{flex:1;text-align:center;font-size:12px;color:var(--mu);padding:8px 2px;border-radius:10px}
+nav a.on{color:var(--g);font-weight:700}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}
+#m{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:20px;overflow:auto}#m>div{background:var(--bg);border:1px solid var(--bd);border-radius:18px;padding:18px;max-width:420px;width:100%}
+</style></head><body>
+<header><h1>Bolt <b>Tracker</b> 2027</h1><button id="th" data-a="theme">Temă</button></header>
+<div id="bn"></div><main id="app"></main><nav id="nav"></nav><div id="m"></div>
+<script>
+const APP='0.1.1',SCHEMA=2,KEY='bbt2027',$=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fm=n=>new Intl.NumberFormat('ro-RO',{style:'currency',currency:'RON'}).format(n||0);
+const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0),pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fdt=(i,z)=>i?new Date(i).toLocaleString('ro-RO',{dateStyle:'short',timeStyle:'short'}):z;
+/* Fără valori personale în cod: toate valorile pornesc de la zero și se introduc în Setări. */
+const DEF=()=>({v:SCHEMA,theme:null,meta:{backup:null,saved:null},shifts:[],exp:[],s:{mT:0,aT:0,hrs:0,rph:0,acc:0,regime:'real',vatNormal:false,vatIntra:false,
+ loan:{bal:0,rate:0,inst:0,months:0},
+ tax:['Plafon CAS (RON)','Plafon CASS (RON)','Cotă impozit pe venit (%)','Plafon înregistrare TVA (RON)'].map(n=>({n,v:'',src:'',d:'',ok:false}))}});
+let S=DEF(),page='home',mode='none',out='',blocked=false,vfail=false,confirmed=null,pers,hasPrev=false;
+
+/* ---- stocare (cu verificare prin recitire) ---- */
+const ST={
+ async get(k){if(mode==='claude'){try{return(await window.storage.get(k)).value}catch(e){if(e&&e.code==='read_failed')throw e;return null}}return localStorage.getItem(k)},
+ async set(k,v){if(mode==='claude'){if(!(await window.storage.set(k,v)))throw 0}else localStorage.setItem(k,v)},
+ async del(k){try{if(mode==='claude')await window.storage.delete(k);else localStorage.removeItem(k)}catch(e){}}};
+function detect(){if(window.storage)return'claude';try{localStorage.setItem('_t','1');localStorage.removeItem('_t');return'local'}catch(e){return'none'}}
+async function save(){
+ if(blocked)return;const prev=S.meta.saved;S.meta.saved=new Date().toISOString();const j=JSON.stringify(S);
+ try{if(mode==='none')throw 0;await ST.set(KEY,j);if((await ST.get(KEY))!==j)throw 0;vfail=false}
+ catch(e){vfail=true;S.meta.saved=prev}
+ banner()}
+async function snap(){try{const r=await ST.get(KEY);if(r){await ST.set(KEY+'_prev',r);hasPrev=true}}catch(e){}}
+function banner(){let c='warn',t;
+ if(blocked){c='bad';t='Datele salvate nu au putut fi citite, sunt invalide sau provin dintr-o versiune mai nouă. Salvarea este oprită ca să nu le suprascrie. Poți importa un backup.'}
+ else if(mode==='none'||vfail){c='bad';t='Salvarea nu funcționează sau nu a putut fi verificată. Datele se pot pierde. Exportă backup JSON.'}
+ else if(location.protocol==='file:'){c='bad';t='Fișier local: salvarea NU este garantată și datele pot dispărea la închiderea browserului. Folosește adresa HTTPS publicată.'}
+ else if(mode==='claude')t='Mediu de test Claude: persistența nu este confirmată. Folosește backup JSON.';
+ else if(confirmed){c='';t='Datele au fost regăsite la ultima deschidere (din '+fdt(confirmed,'')+'). Nu este o garanție: fă backup.'}
+ else t='Salvat în browser. Persistența se confirmă la următoarea deschidere, dar nu este garantată.';
+ $('#bn').innerHTML=`<div class="bn ${c}">${t}<small>Ultima salvare verificată: ${fdt(S.meta.saved,'niciuna')} · Ultimul backup generat: ${fdt(S.meta.backup,'niciunul')}</small></div>`}
+
+/* ---- ajutoare UI ---- */
+const kpi=(k,v,t,c)=>`<div class="cd"><div class="k">${k}</div><div class="v">${v}</div><span class="tg ${c}">${t}</span></div>`;
+const inp=(l,p,v,t)=>`<label>${l}<input data-p="${p}" ${t?'':'data-n placeholder="0"'} inputmode="${t?'text':'decimal'}" value="${esc(t?v:(v||''))}"></label>`;
+const sel=(l,p,v,o)=>`<label>${l}<select data-p="${p}">${o.map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select></label>`;
+const chk=(l,p,v)=>`<label><input type="checkbox" data-p="${p}" ${v?'checked':''}>${l}</label>`;
+const dev=(t,d,n)=>`<h2>${t}</h2><div class="cd"><span class="tg dv">În dezvoltare</span><p style="margin-top:8px">${d}</p>${n!=null?`<p style="margin-top:8px">Înregistrări în memorie: ${n}</p>`:''}</div>`;
+function ask(msg,fn,word){const m=$('#m');m.style.display='flex';
+ m.innerHTML=`<div><p style="color:var(--tx)">${msg}</p>${word?`<input id="cw" placeholder="Scrie: ${word}">`:''}<button class="p" id="ok">Confirmă</button><button id="no">Anulează</button></div>`;
+ $('#no').onclick=()=>m.style.display='none';
+ $('#ok').onclick=()=>{if(word&&$('#cw').value.trim().toUpperCase()!==word)return;m.style.display='none';fn()}}
+function setP(p,v){const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v}
+function dl(txt,name){try{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));l.download=name;l.click()}catch(x){}}
+
+/* ---- pagini ---- */
+function home(){
+ const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1),s=S.s;
+ const net=x=>x.gross-x.comm+x.tips+x.bonus;
+ const ms=S.shifts.filter(x=>x.date.startsWith(ym)),me=S.exp.filter(x=>x.date.startsWith(ym));
+ const rev=sum(ms,net),cost=sum(me,x=>x.paid),h=sum(ms,x=>x.h),estA=s.hrs*s.rph;
+ const old=!S.meta.backup||(Date.now()-new Date(S.meta.backup))>7*864e5;
+ const demo=S.shifts.some(x=>x.demo)||S.exp.some(x=>x.demo);
+ return (demo?'<div class="cd"><span class="tg dm">DEMO</span> <span class="mu">Date demonstrative active. Le poți șterge din Date și backup.</span></div>':'')+
+ (!s.hrs&&!s.rph&&!S.shifts.length?'<div class="cd"><b>Începe din Setări.</b><p>Aplicația nu conține valori financiare preîncărcate. Introdu țintele și parametrii tăi.</p></div>':'')+
+ (old?'<div class="cd" style="border-color:var(--w)"><b>Fă un backup.</b><p>Ultimul backup generat: '+fdt(S.meta.backup,'niciunul')+'.</p></div>':'')+
+ `<h2>Luna curentă</h2><div class="grid">${kpi('Venit net Bolt',fm(rev),'Realizat','re')}${kpi('Cheltuieli plătite',fm(cost),'Realizat','re')}
+ ${kpi('Profit operațional',fm(rev-cost),'Realizat','re')}${kpi('Ore lucrate',h.toLocaleString('ro-RO')+' h','Realizat','re')}</div>
+ <div class="cd"><div class="k">Țintă lunară setată (netă, după taxe)</div><div class="v">${s.mT?fm(s.mT):'Nesetată'}</div><span class="tg dv">Setare</span>
+ <p style="margin-top:8px">Compararea cu ținta va fi disponibilă după modulul fiscal.</p></div>
+ <h2>Estimări din setări</h2><div class="grid">${kpi('Venit anual estimat',fm(estA),'Estimat','es')}${kpi('Venit lunar estimat',fm(estA/12),'Estimat','es')}</div>
+ <p style="margin-top:10px">Venit net = brut − comision + bacșiș + bonus. Rata creditului nu este cheltuială și nu intră în profit.</p>`}
+
+function taxPg(){return dev('Taxe','Calculul CAS, CASS, impozit și TVA nu este implementat în V0.1.1. Parametrii se introduc în Setări.')+
+ '<div class="cd">'+S.s.tax.map(t=>`<div class="row"><span>${esc(t.n)}</span><span class="tg ${t.v!==''&&t.ok?'re':'es'}">${t.v===''?'Neintrodus':t.ok?'Verificat':'Neverificat'}</span></div>`).join('')+'</div>'}
+
+function more(){return `<h2>Mai mult</h2><div class="cd">${[['loan','Credit','În dezvoltare'],['an','Analiză','În dezvoltare'],['set','Setări',''],['data','Date și backup','']].map(a=>`<div class="row" data-go="${a[0]}"><b>${a[1]}</b><span class="mu">${a[2]||'›'}</span></div>`).join('')}</div><p>Versiune ${APP} · schema ${SCHEMA}</p>`}
+
+function settings(){const s=S.s,l=s.loan,r=l.rate/1200,i=l.bal*r;
+ let n='—';if(l.bal>0&&l.inst>0){if(l.inst>i)n=(r?-Math.log(1-r*l.bal/l.inst)/Math.log(1+r):l.bal/l.inst).toFixed(1)+' luni';else n='rata nu acoperă dobânda'}
+ const need=l.months>0&&l.bal>0?(r?l.bal*r/(1-Math.pow(1+r,-l.months)):l.bal/l.months):0;
+ return `<h2>Setări</h2><p>Valorile rămân doar în acest browser și nu sunt incluse în codul aplicației.</p>
+ <div class="cd"><b>Ținte și venit</b>${inp('Țintă lunară (RON)','s.mT',s.mT)}${inp('Țintă anuală (RON)','s.aT',s.aT)}${inp('Ore de lucru planificate / an','s.hrs',s.hrs)}${inp('Venit estimat pe oră (RON, după comision)','s.rph',s.rph)}${inp('Buget contabilitate (RON / an)','s.acc',s.acc)}</div>
+ <div class="cd"><b>Credit auto</b>${inp('Sold (RON)','s.loan.bal',l.bal)}${inp('Dobândă anuală (%)','s.loan.rate',l.rate)}${inp('Rată lunară (RON)','s.loan.inst',l.inst)}${inp('Obiectiv rambursare (luni)','s.loan.months',l.months)}
+ <p style="margin-top:10px">Dobândă lunară aprox.: <b>${fm(i)}</b> <span class="tg es">Estimat</span><br>Durată la rata curentă: <b>${n}</b> <span class="tg es">Estimat</span><br>Plată lunară necesară pentru obiectiv: <b>${fm(need)}</b> <span class="tg es">Estimat</span></p></div>
+ <div class="cd"><b>Fiscal</b><p>Fără valori preîncărcate. Introdu doar valori verificate la ANAF sau la contabil și notează sursa.</p>
+ ${sel('Regim PFA','s.regime',s.regime,[['real','Sistem real'],['norma','Normă de venit']])}
+ ${chk('Plătitor TVA normal','s.vatNormal',s.vatNormal)}${chk('Înregistrat TVA intracomunitar','s.vatIntra',s.vatIntra)}
+ ${s.tax.map((t,k)=>`<div style="border-top:1px solid var(--bd);margin-top:14px">${inp(esc(t.n),'s.tax.'+k+'.v',t.v,1)}${inp('Sursă','s.tax.'+k+'.src',t.src,1)}${inp('Data verificării','s.tax.'+k+'.d',t.d,1)}${chk('Verificat de mine','s.tax.'+k+'.ok',t.ok)}</div>`).join('')}</div>`}
+
+function data(){const nd=S.shifts.filter(x=>x.demo).length+S.exp.filter(x=>x.demo).length;
+ return `<h2>Date și backup</h2><div class="cd"><p>Ture: ${S.shifts.length} · Cheltuieli: ${S.exp.length} · Demo: ${nd}</p>
+ <div class="row"><span>Ultima salvare verificată</span><span>${fdt(S.meta.saved,'niciuna')}</span></div>
+ <div class="row"><span>Ultimul backup generat</span><span>${fdt(S.meta.backup,'niciunul')}</span></div>
+ <div class="row"><span>Protecție contra ștergerii</span><span>${pers===undefined?'nesuportată / necunoscută':pers?'solicitată, acordată':'neacordată'}</span></div>
+ <div class="row"><span>Versiune</span><span>${APP} · schema ${SCHEMA}</span></div>
+ <p style="margin-top:10px">Salvarea în browser poate fi ștearsă de sistem sau de utilizator. Backup-ul JSON, păstrat în afara browserului (de ex. în iCloud Drive), este singura copie independentă. Mac-ul și iPhone-ul nu sincronizează date între ele.</p></div>
+ <div class="cd"><button class="p" data-a="exp">Exportă backup JSON</button>${hasPrev?'<button data-a="prev">Exportă copia de siguranță anterioară</button>':''}
+ <label>Text backup (copiază-l dacă descărcarea nu pornește, sau lipește aici pentru import)<textarea id="tx">${esc(out)}</textarea></label>
+ <button data-a="impt">Importă din text</button><label>Sau alege fișier<input type="file" id="fl" accept=".json,application/json"></label></div>
+ <div class="cd"><b>Date demonstrative</b><p>Sunt marcate DEMO și pot fi șterse separat. Nu se pot încărca de două ori.</p><button data-a="demoOn">Adaugă demo</button><button data-a="demoOff">Șterge demo</button></div>
+ <div class="cd"><b>Resetare</b><p>Șterge toate datele, setările și copia de siguranță anterioară.</p><button class="d" data-a="reset">Resetează tot</button></div>`}
+
+const pages={home,shifts:()=>dev('Ture','Introducerea, editarea și ștergerea turelor vor fi adăugate în pasul următor.',S.shifts.length),
+ exp:()=>dev('Cheltuieli','Introducerea cheltuielilor (plătit vs. deductibil) va fi adăugată în pasul următor.',S.exp.length),
+ tax:taxPg,more,loan:()=>dev('Credit','Graficul de rambursare și rambursările anticipate vor fi adăugate ulterior. Estimările de bază sunt în Setări.'),
+ an:()=>dev('Analiză','Trenduri, cost pe km și realizarea țintelor vor fi adăugate ulterior.'),set:settings,data};
+const tabs=[['home','Acasă'],['shifts','Ture'],['exp','Cheltuieli'],['tax','Taxe'],['more','Mai mult']];
+function render(){const y=scrollY;
+ document.documentElement.dataset.t=S.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+ const g=['loan','an','set','data'].includes(page)?'more':page;
+ $('#nav').innerHTML=tabs.map(t=>`<a data-go="${t[0]}" class="${t[0]===g?'on':''}">${t[1]}</a>`).join('');
+ $('#app').innerHTML=(g==='more'&&page!=='more'?'<button data-go="more">‹ Înapoi</button>':'')+pages[page]();
+ const f=$('#fl');if(f)f.onchange=()=>{const r=new FileReader();r.onload=()=>doImport(r.result);if(f.files[0])r.readAsText(f.files[0])};
+ banner();scrollTo(0,y)}
+
+/* ---- migrare + validare completă (reconstruiește datele din câmpuri cunoscute) ---- */
+function migrate(o){o=JSON.parse(JSON.stringify(o));
+ if(o.v===1){const s=o.s||{};if('vat' in s){s.vatNormal=s.vat==='normal';s.vatIntra=s.vat==='intra';delete s.vat}
+  o.meta=o.meta||{};o.meta.saved=o.meta.saved||null;o.v=2}
+ return o}
+function prep(o){const E=[];
+ if(!o||typeof o!=='object'||!Number.isInteger(o.v)||o.v<1)return{errs:['Versiunea schemei lipsește sau este invalidă.']};
+ if(o.v>SCHEMA)return{errs:['Backup dintr-o versiune mai nouă a aplicației (schema '+o.v+').']};
+ o=migrate(o);const d=DEF(),s=o.s;
+ const N=(x,l,mx)=>{if(typeof x!=='number'||!isFinite(x)||x<0||x>(mx||1e9)){if(E.length<8)E.push(l+' invalid');return 0}return x};
+ const T=(x,l)=>{if(x==null||x==='')return'';if(typeof x!=='string'||x.length>200){if(E.length<8)E.push(l+' invalid');return''}return x};
+ const B=x=>x===true,I=x=>x===null||x==null?null:(typeof x==='string'&&!isNaN(Date.parse(x))?x:(E.length<8&&E.push('dată meta invalidă'),null));
+ const D=x=>{if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;const t=new Date(x+'T00:00:00');return t.getFullYear()==x.slice(0,4)&&t.getMonth()+1==+x.slice(5,7)&&t.getDate()==+x.slice(8)};
+ if(!s||typeof s!=='object'||!s.loan||typeof s.loan!=='object'||!Array.isArray(s.tax)||!Array.isArray(o.shifts)||!Array.isArray(o.exp)){E.push('Structură incompletă (setări, ture sau cheltuieli lipsesc).');return{errs:E}}
+ for(const k of['mT','aT','hrs','rph','acc'])d.s[k]=N(s[k],'Setarea '+k);
+ for(const k of['bal','inst','months'])d.s.loan[k]=N(s.loan[k],'Credit: '+k);d.s.loan.rate=N(s.loan.rate,'Credit: dobândă',100);
+ d.s.regime=['real','norma'].includes(s.regime)?s.regime:(E.push('Regim PFA invalid'),'real');
+ d.s.vatNormal=B(s.vatNormal);d.s.vatIntra=B(s.vatIntra);
+ if(s.tax.length>10)E.push('Prea mulți parametri fiscali');
+ else if(s.tax.length){d.s.tax=s.tax.map((t,k)=>{t=t||{};const n=T(t.n,'Parametru fiscal '+(k+1));if(!n&&E.length<8)E.push('Parametru fiscal fără nume');return{n,v:T(t.v,'Valoare fiscală'),src:T(t.src,'Sursă'),d:T(t.d,'Dată'),ok:B(t.ok)}})}
+ d.theme=['dark','light'].includes(o.theme)?o.theme:null;
+ const m=o.meta&&typeof o.meta==='object'?o.meta:{};d.meta={backup:I(m.backup),saved:I(m.saved)};
+ if(o.shifts.length>5e4||o.exp.length>5e4)E.push('Prea multe înregistrări');
+ const ids=new Set(),ok=(x,l,i)=>{if(!x||typeof x!=='object'){E.push(l+' '+(i+1)+' invalidă');return false}
+  if(typeof x.id!=='string'||!x.id||x.id.length>40||ids.has(x.id)){E.push(l+' '+(i+1)+': id lipsă sau duplicat');return false}
+  if(!D(x.date)){E.push(l+' '+(i+1)+': dată invalidă');return false}ids.add(x.id);return true};
+ for(let i=0;i<o.shifts.length&&E.length<8;i++){const x=o.shifts[i];if(!ok(x,'Tură',i))continue;
+  d.shifts.push({id:x.id,date:x.date,h:N(x.h,'Tură '+(i+1)+': ore',24),km:N(x.km,'Tură '+(i+1)+': km'),rides:N(x.rides,'Tură '+(i+1)+': curse'),gross:N(x.gross,'Tură '+(i+1)+': brut'),comm:N(x.comm,'Tură '+(i+1)+': comision'),tips:N(x.tips,'Tură '+(i+1)+': bacșiș'),bonus:N(x.bonus,'Tură '+(i+1)+': bonus'),demo:B(x.demo)})}
+ for(let i=0;i<o.exp.length&&E.length<8;i++){const x=o.exp[i];if(!ok(x,'Cheltuială',i))continue;
+  d.exp.push({id:x.id,date:x.date,cat:T(x.cat,'Categorie'),paid:N(x.paid,'Cheltuială '+(i+1)+': plătit'),ded:N(x.ded,'Cheltuială '+(i+1)+': deductibil'),demo:B(x.demo)})}
+ return{d,errs:E,orig:o}}
+
+/* ---- import / export / demo ---- */
+async function doImport(txt){
+ const bad=l=>ask('<b>Importul a fost respins. Nu s-a modificat nimic.</b><br>'+l.slice(0,6).map(esc).join('<br>'),()=>{});
+ if(typeof txt!=='string'||!txt.trim())return bad(['Nu există conținut de importat.']);
+ if(txt.length>5e6)return bad(['Fișier prea mare (peste 5 MB).']);
+ let o;try{o=JSON.parse(txt)}catch(e){return bad(['Fișierul nu este JSON valid.'])}
+ const ov=o&&o.v,r=prep(o);if(r.errs.length)return bad(r.errs);
+ const d=r.d,dm=d.shifts.filter(x=>x.demo).length+d.exp.filter(x=>x.demo).length;
+ ask(`<b>Backup valid.</b><br>Schema: ${ov}${ov<SCHEMA?' (va fi migrată la '+SCHEMA+')':''}<br>Ture: ${d.shifts.length} · Cheltuieli: ${d.exp.length} · Demo: ${dm}<br>Backup din: ${fdt(d.meta.backup,'necunoscut')}<br><br>Datele curente (${S.shifts.length} ture, ${S.exp.length} cheltuieli, plus setările) vor fi <b>suprascrise</b>. O copie de siguranță a stării actuale se păstrează automat.`,
+  async()=>{await snap();S=d;blocked=false;await save();render()})}
+function demo(){if(S.shifts.some(x=>x.demo)||S.exp.some(x=>x.demo))return ask('Datele demonstrative sunt deja încărcate. Șterge-le mai întâi dacă vrei să le reîncarci.',()=>{});
+ const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-';
+ [[6,120,11,440,80,20,0],[5.5,98,9,400,72,0,15],[7,140,13,520,95,30,0],[4,70,8,260,47,10,0]].forEach((a,i)=>S.shifts.push({id:'demo-s'+i,date:ym+pad(i+1),h:a[0],km:a[1],rides:a[2],gross:a[3],comm:a[4],tips:a[5],bonus:a[6],demo:true}));
+ [['Combustibil',210,210],['Spălat',40,40],['Service',300,300],['Contabilitate',200,200]].forEach((a,i)=>S.exp.push({id:'demo-e'+i,date:ym+pad(i+1),cat:a[0],paid:a[1],ded:a[2],demo:true}));
+ save().then(render)}
+
+/* ---- evenimente ---- */
+document.addEventListener('change',e=>{const t=e.target,p=t.dataset.p;if(!p)return;
+ let v=t.type==='checkbox'?t.checked:t.value;
+ if('n' in t.dataset){v=parseFloat(String(v).replace(',','.'));if(!isFinite(v)||v<0)v=0;if(v>1e9)v=1e9}
+ else if(typeof v==='string')v=v.slice(0,200);
+ setP(p,v);save().then(render)});
+document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){page=g.dataset.go;scrollTo(0,0);render();return}
+ const a=e.target.dataset.a;if(!a)return;
+ if(a==='theme'){S.theme=document.documentElement.dataset.t==='dark'?'light':'dark';await save();render()}
+ if(a==='exp'){S.meta.backup=new Date().toISOString();await save();out=JSON.stringify(Object.assign({app:APP,exportedAt:S.meta.backup},S),null,1);dl(out,'bolt-backup-'+today()+'.json');render()}
+ if(a==='prev'){out=(await ST.get(KEY+'_prev'))||'';dl(out,'bolt-copie-anterioara-'+today()+'.json');render()}
+ if(a==='impt')doImport($('#tx').value);
+ if(a==='demoOn')demo();
+ if(a==='demoOff')ask('Ștergi toate înregistrările DEMO? Datele tale reale rămân.',async()=>{S.shifts=S.shifts.filter(x=>!x.demo);S.exp=S.exp.filter(x=>!x.demo);await save();render()});
+ if(a==='reset')ask('Ștergi TOATE datele, setările și copia de siguranță? Acțiunea nu poate fi anulată. Exportă mai întâi un backup.',async()=>{await ST.del(KEY+'_prev');hasPrev=false;S=DEF();out='';blocked=false;await save();render()},'RESETARE')});
+
+/* ---- pornire ---- */
+(async()=>{mode=detect();let raw=null;
+ if(mode!=='none'){try{raw=await ST.get(KEY)}catch(e){blocked=true}}
+ if(raw&&!blocked){let o=null;try{o=JSON.parse(raw)}catch(e){}
+  const r=o?prep(o):{errs:['x']};
+  if(r.errs.length)blocked=true;
+  else{S=r.d;if(o.v<SCHEMA){await snap();await save()}}}
+ if(mode!=='none'&&!blocked){try{hasPrev=!!(await ST.get(KEY+'_prev'))}catch(e){}}
+ if(mode==='local'){try{const c=localStorage.getItem(KEY+'_c');if(c)confirmed=c;else localStorage.setItem(KEY+'_c',new Date().toISOString())}catch(e){}}
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().then(r=>{pers=!!r;if(page==='data')render()}).catch(()=>{});
+ render()})();
+</script></body></html>
