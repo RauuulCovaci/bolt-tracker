@@ -39,7 +39,7 @@ nav a.on{color:var(--g);font-weight:700}
 <header><h1>Bolt <b>Tracker</b> 2027</h1><button id="th" data-a="theme">Temă</button></header>
 <div id="bn"></div><main id="app"></main><nav id="nav"></nav><div id="m"></div>
 <script>
-const APP='0.2.1',SCHEMA=3,KEY='bbt2027',$=s=>document.querySelector(s);
+const APP='0.3.1',SCHEMA=4,KEY='bbt2027',$=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fm=n=>new Intl.NumberFormat('ro-RO',{style:'currency',currency:'RON'}).format(n||0);
 const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0),pad=n=>String(n).padStart(2,'0');
@@ -49,7 +49,7 @@ const fdt=(i,z)=>i?new Date(i).toLocaleString('ro-RO',{dateStyle:'short',timeSty
 const DEF=()=>({v:SCHEMA,theme:null,meta:{backup:null,saved:null,rev:0},shifts:[],exp:[],s:{mT:0,aT:0,hrs:0,rph:0,acc:0,regime:'real',vatNormal:false,vatIntra:false,
  loan:{bal:0,rate:0,inst:0,months:0},
  tax:['Plafon CAS (RON)','Plafon CASS (RON)','Cotă impozit pe venit (%)','Plafon înregistrare TVA (RON)'].map(n=>({n,v:'',src:'',d:'',ok:false}))}});
-let S=DEF(),page='home',mode='none',out='',blocked=false,why='',vfail=false,conflict=false,recovered=null,lost=false,demoBusy=false,pers,hasPrev=false,q=Promise.resolve(),fs='real',fy=new Date().getFullYear(),fmo=new Date().getMonth()+1,formOpen=false,F={},editId=null,fid='',busy=false,msg=null,editSig,ISM=new Map(),lastRaw='',failState=null;
+let S=DEF(),page='home',mode='none',out='',blocked=false,why='',vfail=false,conflict=false,recovered=null,lost=false,demoBusy=false,pers,hasPrev=false,q=Promise.resolve(),fs='real',fy=new Date().getFullYear(),fmo=new Date().getMonth()+1,formOpen=false,F={},editId=null,fid='',busy=false,msg=null,editSig,ISM=new Map(),lastRaw='',failState=null,eFormOpen=false,EF={},eEditId=null,eEditSig,efid='',ey=new Date().getFullYear(),eo=new Date().getMonth()+1,ec='',EIM=new Map(),BSX=new Set();
 
 /* ---- stocare (cu verificare prin recitire) ---- */
 const ST={
@@ -85,13 +85,14 @@ async function writeS(){failState=null;const pS=S.meta.saved,pR=S.meta.rev;let j
   const st=await settle(j);
   if(st==='ours'){const o=JSON.parse(j);S.meta.saved=o.meta.saved;S.meta.rev=o.meta.rev;vfail=false;lastRaw=j;mark();return'ok'}
   vfail=true;return failState=st}}
+const snap0=()=>JSON.stringify({shifts:S.shifts,exp:S.exp,s:S.s,theme:S.theme}),back=b=>{const o=JSON.parse(b);S.shifts=o.shifts;S.exp=o.exp;S.s=o.s;S.theme=o.theme};
 function transact(mut){const p=q.then(()=>lock(()=>runTx(mut)));q=p.then(()=>{},()=>{});return p}
 async function runTx(mut){
  if(blocked)return{ok:false,state:'broken'};if(conflict)return{ok:false,state:'newer'};
- const bak=JSON.stringify(S.shifts);let ab;try{ab=mut()}catch(e){ab='Eroare internă la aplicarea modificării.'}
- if(typeof ab==='string'){S.shifts=JSON.parse(bak);return{ok:false,state:'abort',msg:ab}}
+ const bak=snap0();let ab;try{ab=mut()}catch(e){ab='Eroare internă la aplicarea modificării.'}
+ if(typeof ab==='string'){back(bak);return{ok:false,state:'abort',msg:ab}}
  const r=await writeS();banner();
- if(r==='ok')return{ok:true};S.shifts=JSON.parse(bak);return{ok:false,state:r}}
+ if(r==='ok')return{ok:true};back(bak);return{ok:false,state:r}}
 async function snap(){try{if(mode==='none')return{ok:false};const r=await ST.get(KEY);if(!r)return{ok:true,raw:''};
  await ST.set(KEY+'_prev',r);if((await ST.get(KEY+'_prev'))!==r)return{ok:false};hasPrev=true;return{ok:true,raw:r}}catch(e){return{ok:false}}}
 function mark(){if(mode!=='local')return;try{let ok=false;try{ok=JSON.parse(localStorage.getItem(KEY+'_c')).s===1}catch(e){}if(!ok)localStorage.setItem(KEY+'_c',JSON.stringify({at:new Date().toISOString(),s:1}))}catch(e){}}
@@ -110,19 +111,19 @@ async function guardedWrite(j,orig){
   conflict=true;return'Altă filă a scris date mai noi în timpul operației. Acestea au fost păstrate, iar operația a fost anulată.'}}
 async function applyImp(d){
  try{
-  if(mode==='none')return{ok:false,msg:'Salvarea nu este disponibilă. Importul a fost oprit; datele curente sunt neschimbate.'};
+  if(mode==='none')return{ok:false,msg:'Salvarea nu este disponibilă în acest browser. Importul a fost oprit; nu s-a scris nimic.'};
   if(conflict)return{ok:false,msg:'Importul este blocat: a fost detectat un conflict cu altă filă. Reîncarcă pagina înainte de import. Nimic nu a fost suprascris.'};
   const cur=(await ST.get(KEY))||'',orig=cur||null;
   if(cur&&(blocked?validRaw(cur):revOf(cur)!==S.meta.rev)){conflict=true;return{ok:false,msg:'Importul a fost oprit: în stocare există date valide mai noi, modificate într-o altă filă. Reîncarcă pagina și reia importul. Nimic nu a fost suprascris.'}}
-  if(cur){await ST.set(KEY+'_prev',cur);if((await ST.get(KEY+'_prev'))!==cur)return{ok:false,msg:'Copia de siguranță a datelor curente nu a putut fi verificată. Importul a fost oprit; datele curente sunt neschimbate.'};hasPrev=true}
+  if(cur){await ST.set(KEY+'_prev',cur);if((await ST.get(KEY+'_prev'))!==cur)return{ok:false,msg:'Copia de siguranță a datelor curente nu a putut fi verificată. Importul a fost oprit înainte de a scrie datele importate.'};hasPrev=true}
   d.meta.rev=(cur?revOf(cur):0)+1;d.meta.saved=new Date().toISOString();const j=JSON.stringify(d);
   const em=await guardedWrite(j,orig);if(em)return{ok:false,msg:em};
   S=d;blocked=false;why='';conflict=false;lost=false;vfail=false;recovered=null;mark();return{ok:true}
- }catch(e){return{ok:false,msg:'Importul a fost oprit din cauza unei erori de stocare. Datele curente nu au fost modificate.'}}}
+ }catch(e){return{ok:false,msg:'Importul a fost oprit din cauza unei erori de stocare. Starea datelor din stocare nu a putut fi verificată: exportă un backup și reîncarcă pagina înainte de a continua.'}}}
 function resetApply(){const p=q.then(()=>lock(()=>applyReset()));q=p.then(()=>{},()=>{});return p}
 async function applyReset(){
  try{
-  if(mode==='none')return{ok:false,msg:'Salvarea nu este disponibilă. Resetarea a fost oprită; datele sunt neschimbate.'};
+  if(mode==='none')return{ok:false,msg:'Salvarea nu este disponibilă în acest browser. Resetarea a fost oprită; nu s-a scris nimic.'};
   if(conflict)return{ok:false,msg:'Resetarea este blocată: a fost detectat un conflict între file. Reîncarcă pagina înainte de resetare. Nimic nu a fost șters.'};
   const cur=(await ST.get(KEY))||'',orig=cur||null;
   if(cur&&(blocked?validRaw(cur):revOf(cur)!==S.meta.rev)){conflict=true;return{ok:false,msg:'Resetarea a fost oprită: în stocare există date mai noi, modificate într-o altă filă. Reîncarcă pagina înainte de resetare. Nimic nu a fost șters.'}}
@@ -131,7 +132,7 @@ async function applyReset(){
   S=d;blocked=false;why='';conflict=false;lost=false;vfail=false;recovered=null;out='';mark();
   let note='';try{await ST.del(KEY+'_prev');if(await ST.get(KEY+'_prev'))throw 0;hasPrev=false}catch(e){note='Datele au fost resetate, dar copia de siguranță anterioară nu a putut fi ștearsă.'}
   return{ok:true,note}
- }catch(e){return{ok:false,msg:'Resetarea a fost oprită din cauza unei erori de stocare. Datele nu au fost modificate.'}}}
+ }catch(e){return{ok:false,msg:'Resetarea a fost oprită din cauza unei erori de stocare. Starea datelor din stocare nu a putut fi verificată: exportă un backup și reîncarcă pagina înainte de a continua.'}}}
 function banner(){let c='warn',t;
  if(blocked){c='bad';t=why}
  else if(conflict){c='bad';t='Conflict: datele au fost modificate într-o altă filă sau fereastră. Salvarea este oprită ca să nu le suprascrie. <button data-a="reload">Reîncarcă</button>'}
@@ -159,16 +160,16 @@ function dl(txt,name){try{const l=document.createElement('a');l.href=URL.createO
 /* ---- pagini ---- */
 function home(){
  const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1),s=S.s;
- const ms=S.shifts.filter(x=>vis(x)&&x.date.startsWith(ym)),me=S.exp.filter(x=>vis(x)&&x.date.startsWith(ym));
- const rev=sum(ms,netOf),cost=sum(me,x=>x.paid),h=sum(ms,x=>x.h),estA=s.hrs*s.rph;
+ const bs=badShiftSet(),ms0=S.shifts.filter(x=>vis(x)&&x.date.startsWith(ym)),me0=S.exp.filter(x=>vis(x)&&x.date.startsWith(ym)),ms=ms0.filter(x=>!bs.has(x.id)),me=me0.filter(x=>!expAmtBad(x)),nx=ms0.length-ms.length+me0.length-me.length,tI=nx?'Incomplet':'Realizat',cI=nx?'es':'re';
+ const rev=sum(ms,netOf),cost=sum(me,x=>x.paid),opc=sum(me.filter(x=>x.type==='op'),x=>x.paid),nu=me.filter(x=>x.type==='unclassified').length,h=sum(ms,x=>x.h),estA=s.hrs*s.rph;
  const old=!S.meta.backup||(Date.now()-new Date(S.meta.backup))>7*864e5;
  const demo=S.shifts.some(x=>x.demo)||S.exp.some(x=>x.demo);
  return (demo?'<div class="cd"><span class="tg dm">DEMO</span> <span class="mu">Date demonstrative active. Le poți șterge din Date și backup.</span>'+viewSel()+'</div>':'')+
  (!s.hrs&&!s.rph&&!S.shifts.length?'<div class="cd"><b>Începe din Setări.</b><p>Aplicația nu conține valori financiare preîncărcate. Introdu țintele și parametrii tăi.</p></div>':'')+
  (old?'<div class="cd" style="border-color:var(--w)"><b>Fă un backup.</b><p>Ultimul backup generat: '+fdt(S.meta.backup,'niciunul')+'.</p></div>':'')+
- `<h2>Luna curentă</h2><div class="grid">${kpi('Venit după comision',fm(rev),'Realizat','re')}${kpi('Cheltuieli plătite',fm(cost),'Realizat','re')}
- ${kpi('Profit operațional',fm(rev-cost),'Realizat','re')}${kpi('Ore lucrate',f1(h)+' h','Realizat','re')}${kpi('Venit / oră',rf(ratio(rev,h),fm),'Realizat','re')}${kpi('Kilometri',f1(sum(ms,x=>x.km))+' km','Realizat','re')}</div>
- <div class="cd"><div class="k">Țintă lunară setată (netă, după taxe)</div><div class="v">${s.mT?fm(s.mT):'Nesetată'}</div><span class="tg dv">Setare</span>
+ `<h2>Luna curentă</h2><div class="grid">${kpi('Venit după comision',fm(rev),tI,cI)}${kpi('Cheltuieli plătite',fm(cost),tI,cI)}
+ ${kpi('Profit operațional',fm(rev-opc),nu||nx?'Incomplet':'Realizat',nu||nx?'es':'re')}${kpi('Ore lucrate',f1(h)+' h',tI,cI)}${kpi('Venit / oră',rf(ratio(rev,h),fm),tI,cI)}${kpi('Kilometri',f1(sum(ms,x=>x.km))+' km',tI,cI)}</div>
+ ${nx?'<p style="margin-top:8px">'+nx+' înregistrări cu valori invalide sunt excluse din calcule (vezi Ture și Cheltuieli).</p>':''}<div class="cd"><div class="k">Țintă lunară setată (netă, după taxe)</div><div class="v">${s.mT?fm(s.mT):'Nesetată'}</div><span class="tg dv">Setare</span>
  <p style="margin-top:8px">Compararea cu ținta va fi disponibilă după modulul fiscal.</p></div>
  <h2>Estimări din setări</h2><div class="grid">${kpi('Venit anual estimat',fm(estA),'Estimat','es')}${kpi('Venit lunar estimat',fm(estA/12),'Estimat','es')}</div>
  <p style="margin-top:10px">Venit după comision = venitul Bolt după comision + bacșișuri și bonusuri adăugate separat; înainte de cheltuieli și taxe. Rata creditului nu este cheltuială și nu intră în profit.</p>`}
@@ -204,22 +205,25 @@ function data(){const nd=S.shifts.filter(x=>x.demo).length+S.exp.filter(x=>x.dem
  <div class="cd"><b>Resetare</b><p>Șterge toate datele, setările și copia de siguranță anterioară.</p><button class="d" data-a="reset">Resetează tot</button></div>`}
 
 const pages={home,shifts:shiftsPg,
- exp:()=>dev('Cheltuieli','Introducerea cheltuielilor (plătit vs. deductibil) va fi adăugată în pasul următor.',S.exp.length),
+ exp:expPg,
  tax:taxPg,more,loan:()=>dev('Credit','Graficul de rambursare și rambursările anticipate vor fi adăugate ulterior. Estimările de bază sunt în Setări.'),
  an:()=>dev('Analiză','Trenduri, cost pe km și realizarea țintelor vor fi adăugate ulterior.'),set:settings,data};
 const tabs=[['home','Acasă'],['shifts','Ture'],['exp','Cheltuieli'],['tax','Taxe'],['more','Mai mult']];
-function render(){const y=scrollY;if(formOpen&&page==='shifts'&&$('#sf'))readForm();if(fs==='demo'&&!hasDemo())fs='real';
+function render(){const y=scrollY;if(formOpen&&page==='shifts'&&$('#sf'))readForm();if(eFormOpen&&page==='exp'&&$('#ef'))readEForm();if(fs==='demo'&&!hasDemo())fs='real';
  document.documentElement.dataset.t=S.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
  const g=['loan','an','set','data'].includes(page)?'more':page;
  $('#nav').innerHTML=tabs.map(t=>`<a data-go="${t[0]}" class="${t[0]===g?'on':''}">${t[1]}</a>`).join('');
  $('#app').innerHTML=(g==='more'&&page!=='more'?'<button data-go="more">‹ Înapoi</button>':'')+pages[page]();
  const f=$('#fl');if(f)f.onchange=()=>{const r=new FileReader();r.onload=()=>doImport(r.result);if(f.files[0])r.readAsText(f.files[0])};
- if(formOpen&&page==='shifts'){toggleF();updatePreview()}banner();scrollTo(0,y)}
+ if(formOpen&&page==='shifts'){toggleF();updatePreview()}if(eFormOpen&&page==='exp'){toggleE();updatePreviewE()}banner();scrollTo(0,y)}
 
 /* ---- migrare + validare completă (reconstruiește datele din câmpuri cunoscute) ---- */
 const MIG={1:o=>{const s=o.s;if(!s||typeof s!=='object'||Array.isArray(s))throw 0;if('vat' in s){s.vatNormal=s.vat==='normal';s.vatIntra=s.vat==='intra';delete s.vat}
  if(!o.meta||typeof o.meta!=='object'||Array.isArray(o.meta))o.meta={};o.meta.saved=o.meta.saved||null;o.v=2},
- 2:o=>{if(!Array.isArray(o.shifts))throw 0;o.shifts=o.shifts.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x))throw 0;const y=Object.assign({},x,{inc:x.gross,base:'before',note:''});delete y.gross;return y});o.v=3}};
+ 2:o=>{if(!Array.isArray(o.shifts))throw 0;o.shifts=o.shifts.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x))throw 0;const y=Object.assign({},x,{inc:x.gross,base:'before',note:''});delete y.gross;return y});o.v=3},
+ 3:o=>{if(!Array.isArray(o.exp))throw 0;const M={combustibil:'fuel','spălat':'wash','spălătorie':'wash',service:'service',contabilitate:'accounting'};
+  o.exp=o.exp.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x))throw 0;const lab=typeof x.cat==='string'?x.cat.trim():'',k=M[lab.toLowerCase()];
+   return Object.assign({},x,{cat:k||'other',supplier:'',doc:'',note:k||!lab?'':('Categorie veche: '+lab).slice(0,200),type:'unclassified',dedPct:null})});o.v=4}};
 function migrate(o){o=JSON.parse(JSON.stringify(o));while(o.v<SCHEMA){const f=MIG[o.v];if(!f)throw 0;f(o)}if(o.v!==SCHEMA)throw 0;return o}
 function prep(o){try{const r=prep0(o);if(!r.errs.length){const c=prep0(JSON.parse(JSON.stringify(r.d)));if(c.errs.length)return{errs:['Verificare internă eșuată: '+c.errs[0]]}}return r}catch(e){return{errs:['Structură invalidă sau incompletă.']}}}
 function prep0(o){const E=[];
@@ -245,9 +249,12 @@ function prep0(o){const E=[];
   if(!D(x.date)){E.push(l+' '+(i+1)+': dată invalidă');return false}ids.add(x.id);return true};
  for(let i=0;i<o.shifts.length&&E.length<8;i++){const x=o.shifts[i];if(!ok(x,'Tură',i))continue;const L='Tură '+(i+1)+': ';
   d.shifts.push({id:x.id,date:x.date,h:N(x.h,L+'ore'),km:N(x.km,L+'km'),rides:N(x.rides,L+'curse'),inc:N(x.inc,L+'venit'),base:['before','after'].includes(x.base)?x.base:(E.push(L+'tip venit invalid'),'after'),comm:N(x.comm,L+'comision'),tips:N(x.tips,L+'bacșiș'),bonus:N(x.bonus,L+'bonus'),note:x.note==null?'':(typeof x.note==='string'&&x.note.length<=5000?x.note:(E.push(L+'observații invalide'),'')),demo:B(x.demo)})}
- for(let i=0;i<o.exp.length&&E.length<8;i++){const x=o.exp[i];if(!ok(x,'Cheltuială',i))continue;
-  d.exp.push({id:x.id,date:x.date,cat:T(x.cat,'Categorie'),paid:N(x.paid,'Cheltuială '+(i+1)+': plătit'),ded:N(x.ded,'Cheltuială '+(i+1)+': deductibil'),demo:B(x.demo)})}
- return{d,errs:E,orig:o,warn:E.length?0:shiftIssues(d.shifts).size}}
+ for(let i=0;i<o.exp.length&&E.length<8;i++){const x=o.exp[i];if(!ok(x,'Cheltuială',i))continue;const L='Cheltuială '+(i+1)+': ';
+  const T2=(v,l)=>v==null?'':(typeof v==='string'&&v.length<=5000?v:(E.push(l+' invalid'),''));
+  const cat=Object.keys(CATS).includes(x.cat)?x.cat:(E.push(L+'categorie invalidă'),'other'),type=['op','asset','tax','unclassified'].includes(x.type)?x.type:(E.push(L+'tip invalid'),'unclassified');
+  const dp=x.dedPct===null||typeof x.dedPct==='number'||(typeof x.dedPct==='string'&&x.dedPct.length<=50)?x.dedPct:(E.push(L+'procent deductibil: tip invalid'),null);
+  d.exp.push({id:x.id,date:x.date,cat,paid:N(x.paid,L+'plătit'),ded:x.ded==null?0:(typeof x.ded==='number'?x.ded:(E.push(L+'sumă deductibilă invalidă'),0)),dedPct:dp,supplier:T2(x.supplier,L+'furnizor'),doc:T2(x.doc,L+'document'),note:T2(x.note,L+'observații'),type,demo:B(x.demo)})}
+ return{d,errs:E,orig:o,warn:E.length?0:shiftIssues(d.shifts).size+expIssues(d.exp).size}}
 
 /* ---- import / export / demo ---- */
 async function doImport(txt){
@@ -257,13 +264,13 @@ async function doImport(txt){
  let o;try{o=JSON.parse(txt)}catch(e){return bad(['Fișierul nu este JSON valid.'])}
  const ov=o&&o.v,r=prep(o);if(r.errs.length)return bad(r.errs);
  const d=r.d,dm=d.shifts.filter(x=>x.demo).length+d.exp.filter(x=>x.demo).length;
- ask(`<b>Backup valid.</b><br>Schema: ${ov}${ov<SCHEMA?' (va fi migrată la '+SCHEMA+')':''}<br>Ture: ${d.shifts.length} · Cheltuieli: ${d.exp.length} · Demo: ${dm}<br>Backup din: ${fdt(d.meta.backup,'necunoscut')}<br>${r.warn?'<b>Atenție:</b> '+r.warn+' ture nu respectă regulile curente de validare. Se păstrează nemodificate și apar marcate „De verificat”.<br>':''}<br>Datele curente (${S.shifts.length} ture, ${S.exp.length} cheltuieli, plus setările) vor fi <b>suprascrise</b>. O copie de siguranță a stării actuale se păstrează automat.`,
+ ask(`<b>Backup valid.</b><br>Schema: ${ov}${ov<SCHEMA?' (va fi migrată la '+SCHEMA+')':''}<br>Ture: ${d.shifts.length} · Cheltuieli: ${d.exp.length} · Demo: ${dm}<br>Backup din: ${fdt(d.meta.backup,'necunoscut')}<br>${r.warn?'<b>Atenție:</b> '+r.warn+' înregistrări nu respectă regulile curente de validare. Se păstrează nemodificate, apar marcate „De verificat”, iar cele cu valori invalide sunt excluse din calcule.<br>':''}<br>Datele curente (${S.shifts.length} ture, ${S.exp.length} cheltuieli, plus setările) vor fi <b>suprascrise</b>. O copie de siguranță a stării actuale se păstrează automat.`,
   async()=>{if(busy)return bad(['O altă operație este în curs. Încearcă din nou.']);busy=true;let r;try{r=await importApply(d)}finally{busy=false}render();if(!r.ok)bad([r.msg])})}
-function demo(){if(demoBusy||busy)return;const dup=a=>a.some(x=>x.demo||/^demo-/.test(x.id));if(dup(S.shifts)||dup(S.exp))return ask('Datele demonstrative sunt deja încărcate. Șterge-le mai întâi dacă vrei să le reîncarci.',()=>{});
- demoBusy=true;const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-';
- [[6,120,11,440,80,20,0],[5.5,98,9,400,72,0,15],[7,140,13,520,95,30,0],[4,70,8,260,47,10,0]].forEach((a,i)=>S.shifts.push({id:'demo-s'+i,date:ym+pad(i+1),h:a[0],km:a[1],rides:a[2],inc:a[3],base:'before',comm:a[4],tips:a[5],bonus:a[6],note:'',demo:true}));
- [['Combustibil',210,210],['Spălat',40,40],['Service',300,300],['Contabilitate',200,200]].forEach((a,i)=>S.exp.push({id:'demo-e'+i,date:ym+pad(i+1),cat:a[0],paid:a[1],ded:a[2],demo:true}));
- save().then(()=>{demoBusy=false;render()})}
+function demo(){if(demoBusy||busy)return;demoBusy=true;
+ const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-';
+ runUI(()=>{const dup=a=>a.some(x=>x.demo||/^demo-/.test(x.id));if(dup(S.shifts)||dup(S.exp))return'Datele demonstrative sunt deja încărcate. Șterge-le mai întâi dacă vrei să le reîncarci.';
+  [[6,120,11,440,80,20,0],[5.5,98,9,400,72,0,15],[7,140,13,520,95,30,0],[4,70,8,260,47,10,0]].forEach((a,i)=>S.shifts.push({id:'demo-s'+i,date:ym+pad(Math.min(i+1,d.getDate())),h:a[0],km:a[1],rides:a[2],inc:a[3],base:'before',comm:a[4],tips:a[5],bonus:a[6],note:'',demo:true}));
+  [['fuel',210,'op',50],['wash',40,'op',null],['tires',600,'asset',null],['accounting',200,'op',100]].forEach((a,i)=>S.exp.push({id:'demo-e'+i,date:ym+pad(Math.min(i+1,d.getDate())),cat:a[0],paid:a[1],ded:a[3]==null?0:Math.round(a[1]*a[3])/100,dedPct:a[3],supplier:'',doc:'',note:'',type:a[2],demo:true}))},'Datele demo NU au fost salvate.').then(()=>{demoBusy=false})}
 
 /* ---- Ture ---- */
 const netOf=x=>(x.base==='after'?x.inc:x.inc-x.comm)+x.tips+x.bonus;
@@ -281,19 +288,20 @@ const msgBox=()=>msg?`<div class="bn ${msg.c}" style="margin:0 0 10px">${esc(msg
 function stats(a,p){const h=sum(a,x=>x.h),km=sum(a,x=>x.km),r=sum(a,x=>x.rides),n=sum(a,netOf);
  return [['Ture',a.length],['Venit după comision',fm(n)],['Ore',f1(h)+' h'],['Kilometri',f1(km)+' km'],['Curse',f1(r)],['Venit / oră',rf(ratio(n,h),fm)],['Venit / km',rf(ratio(n,km),fm)],['Venit / cursă',rf(ratio(n,r),fm)],['Curse / oră',rf(ratio(r,h),f1)]].slice(p?1:0).map(x=>`<div class="row"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}
 function card(x){return `<div class="cd"><div class="row" style="border:0;padding:0"><b>${dmy(x.date)}</b><b>${fm(netOf(x))}</b></div>
- <p>${f1(x.h)} h · ${f1(x.km)} km · ${f1(x.rides)} curse · ${rf(ratio(netOf(x),x.h),fm)} / h ${x.demo?'<span class="tg dm">DEMO</span>':''}${ISM.has(x.id)?'<span class="tg es">De verificat</span>':''}${x.note?'<br>'+esc(x.note):''}</p>
+ <p>${f1(x.h)} h · ${f1(x.km)} km · ${f1(x.rides)} curse · ${rf(ratio(netOf(x),x.h),fm)} / h ${x.demo?'<span class="tg dm">DEMO</span>':''}${ISM.has(x.id)?'<span class="tg es">De verificat</span>':''}${BSX.has(x.id)?'<span class="tg es">Exclusă din calcule</span>':''}${x.note?'<br>'+esc(x.note):''}</p>
  <button data-a="sEdit" data-id="${esc(x.id)}">Editează</button><button class="d" data-a="sDel" data-id="${esc(x.id)}">Șterge</button></div>`}
 function shiftsPg(){
  if(formOpen)return shiftForm();
- ISM=shiftIssues(S.shifts);
+ ISM=shiftIssues(S.shifts);BSX=badShiftSet();
  const yrs=[...new Set(S.shifts.map(x=>+x.date.slice(0,4)).concat(new Date().getFullYear(),fy))].sort((a,b)=>b-a);
  const MN=['Toate lunile','Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
  const L=S.shifts.map((x,i)=>[x,i]).filter(p=>vis(p[0])&&+p[0].date.slice(0,4)===fy&&(!fmo||+p[0].date.slice(5,7)===fmo)).sort((a,b)=>a[0].date<b[0].date?1:a[0].date>b[0].date?-1:b[1]-a[1]).map(p=>p[0]);
- return `<h2>Ture</h2>${msgBox()}${ISM.size?'<div class="cd" style="border-color:var(--w)"><b>'+ISM.size+' ture de verificat</b><p>Nu respectă regulile curente de validare (păstrate nemodificate). Editează-le pentru a le corecta.</p></div>':''}<button class="p" data-a="sNew">+ Tură nouă</button>
+ const BX=L.filter(x=>BSX.has(x.id)).length;
+ return `<h2>Ture</h2>${msgBox()}${ISM.size?'<div class="cd" style="border-color:var(--w)"><b>'+ISM.size+' ture de verificat</b><p>Nu respectă regulile curente de validare (păstrate nemodificate; cele cu valori invalide sunt excluse din calcule). Editează-le pentru a le corecta.</p></div>':''}<button class="p" data-a="sNew">+ Tură nouă</button>
  <div class="grid" style="margin-top:12px"><label>An<select data-g="fy">${yrs.map(y=>opt(String(y),String(fy),y)).join('')}</select></label>
  <label>Lună<select data-g="fmo">${MN.map((m,i)=>opt(String(i),String(fmo),m)).join('')}</select></label></div>
  ${hasDemo()?viewSel():''}
- <div class="cd"><b>Totaluri și medii ponderate</b> <span class="tg re">Realizat</span>${stats(L)}</div>
+ <div class="cd"><b>Totaluri și medii ponderate</b> <span class="tg ${BX?'es':'re'}">${BX?'Incomplet':'Realizat'}</span>${stats(L.filter(x=>!BSX.has(x.id)))}${BX?'<p>'+BX+' ture cu valori invalide sunt excluse din totaluri și medii.</p>':''}</div>
  ${L.length?L.slice(0,100).map(card).join('')+(L.length>100?'<p>Se afișează primele 100 din '+L.length+' ture.</p>':''):'<p style="margin-top:10px">Nu există ture pentru perioada și datele selectate.</p>'}`}
 function shiftForm(){return `<h2>${editId?'Editează tura':'Tură nouă'}</h2>${msgBox()}<div class="cd" id="sf"><label>Data<input type="date" data-f="date" max="${today()}" value="${esc(F.date)}"></label>
  ${fi('Ore lucrate','h')}${fi('Kilometri parcurși','km')}${fi('Număr de curse','rides')}${fi('Venit Bolt (RON)','inc')}
@@ -309,7 +317,7 @@ function toggleF(){const g=k=>{const e=document.querySelector('#sf [data-f="'+k+
 function updatePreview(){readForm();const g=k=>{const v=num(F[k]);return isFinite(v)?v:0},b=F.base==='before',x=F.extra==='sep';
  $('#pv').innerHTML='<b>Calcul automat</b>'+stats([{h:g('h'),km:g('km'),rides:g('rides'),inc:g('inc'),base:b?'before':'after',comm:b?g('comm'):0,tips:x?g('tips'):0,bonus:x?g('bonus'):0}],1)}
 const DEC=v=>Math.abs(v*100-Math.round(v*100))<1e-6;
-function shiftRules(x,dayH){const M=[];
+function shiftRules(x,dayH,co){const M=[];
  if(!(x.h>0&&x.h<=24))M.push('Ore lucrate: între 0 (exclusiv) și 24');
  if(Math.round((dayH+x.h)*100)/100>24)M.push('Total ore în aceeași zi (în aceeași categorie, reale sau demo) depășește 24');
  if(x.km>2000)M.push('Kilometri: maximum 2000');
@@ -318,7 +326,7 @@ function shiftRules(x,dayH){const M=[];
  if(!['h','km','inc','comm','tips','bonus'].every(k=>DEC(x[k])))M.push('Valorile au maximum 2 zecimale');
  if(x.date>today()||x.date<'2000-01-01')M.push('Data: nu poate fi în viitor sau înainte de 2000');
  if(x.base==='before'&&x.comm>x.inc)M.push('Comisionul nu poate depăși venitul');
- if(String(x.note||'').length>200)M.push('Observații: maximum 200 de caractere');
+ if(!co&&String(x.note||'').length>200)M.push('Observații: maximum 200 de caractere');
  return M}
 function shiftIssues(list){const day={},out=new Map(),K=x=>x.date+'|'+(x.demo?1:0);list.forEach(x=>{day[K(x)]=(day[K(x)]||0)+x.h});
  list.forEach(x=>{const m=shiftRules(x,day[K(x)]-x.h);if(m.length)out.set(x.id,m)});return out}
@@ -333,18 +341,23 @@ function parseShift(f,id,demo){const E=[];
  const obj={id,date:f.date,h,km,rides,inc,base:f.base,comm,tips,bonus,note:String(f.note||'').trim(),demo:!!demo};
  if(!E.length)E.push(...shiftRules(obj,dayHours(f.date,demo,id)));
  return{E,obj}}
-async function persistShift(obj,editing,sig){if(busy)return false;busy=true;let r={ok:false,state:'abort',msg:'Eroare internă.'};
- try{r=await transact(()=>{const i=S.shifts.findIndex(x=>x.id===obj.id);
-  if(editing){if(i<0)return'Tura nu mai există (a fost ștearsă sau înlocuită).';if(sig!==undefined&&JSON.stringify(S.shifts[i])!==sig)return'Tura a fost modificată între timp. Redeschide-o și reia modificarea.';S.shifts[i]=obj;return}
-  if(i>=0)return;S.shifts.push(obj)})}catch(e){}
+async function persistRec(key,obj,editing,sig,Nm,after){if(busy)return false;busy=true;let r={ok:false,state:'abort',msg:'Eroare internă.'};
+ try{r=await transact(()=>{const A=S[key],i=A.findIndex(x=>x.id===obj.id);
+  if(editing){if(i<0)return Nm+' nu mai există (a fost ștearsă sau înlocuită).';if(sig!==undefined&&JSON.stringify(A[i])!==sig)return Nm+' a fost modificată între timp. Redeschide-o și reia modificarea.';A[i]=obj;return}
+  if(i>=0)return;A.push(obj)})}catch(e){}
  busy=false;
- if(r.ok){formOpen=false;editId=null;msg={t:editing?'Tura a fost actualizată și verificată în stocare.':'Tura a fost salvată și verificată în stocare.',c:''}}
- else msg={t:failText('Tura NU a fost salvată.',r),c:'bad'};
+ if(r.ok){after();msg={t:Nm+' a fost '+(editing?'actualizată':'salvată')+' și verificată în stocare.',c:''}}
+ else msg={t:failText(Nm+' NU a fost salvată.',r),c:'bad'};
  render();return r.ok}
-function delShift(id){const x=S.shifts.find(y=>y.id===id);if(!x||busy)return;
- ask(`Ștergi tura din ${dmy(x.date)} (${f1(x.h)} h, ${fm(netOf(x))})? Acțiunea nu poate fi anulată.`,async()=>{if(busy)return;busy=true;let r={ok:false,state:'abort',msg:'Eroare internă.'};
-  try{r=await transact(()=>{S.shifts=S.shifts.filter(y=>y.id!==id)})}catch(e){}
-  busy=false;msg=r.ok?{t:'Tura a fost ștearsă și verificată în stocare.',c:''}:{t:failText('Ștergerea NU a fost salvată; tura a fost păstrată.',r),c:'bad'};render()})}
+function delRec(key,id,Nm,desc){const x=S[key].find(y=>y.id===id);if(!x||busy)return;
+ ask(`Ștergi ${desc(x)}? Acțiunea nu poate fi anulată.`,async()=>{if(busy)return;busy=true;let r={ok:false,state:'abort',msg:'Eroare internă.'};
+  try{r=await transact(()=>{S[key]=S[key].filter(y=>y.id!==id)})}catch(e){}
+  busy=false;msg=r.ok?{t:Nm+' a fost ștearsă și verificată în stocare.',c:''}:{t:failText('Ștergerea NU a fost salvată.',r),c:'bad'};render()})}
+const persistShift=(o,e,sg)=>persistRec('shifts',o,e,sg,'Tura',()=>{formOpen=false;editId=null});
+const persistExp=(o,e,sg)=>persistRec('exp',o,e,sg,'Cheltuiala',()=>{eFormOpen=false;eEditId=null});
+const delShift=id=>delRec('shifts',id,'Tura',x=>`tura din ${dmy(x.date)} (${f1(x.h)} h, ${fm(netOf(x))})`);
+const delExp=id=>delRec('exp',id,'Cheltuiala',x=>`cheltuiala din ${dmy(x.date)} (${esc(CATS[x.cat]||x.cat)}, ${fm(x.paid)})`);
+async function runUI(mut,fail){if(busy)return false;busy=true;let r={ok:false,state:'abort',msg:'Eroare internă.'};try{r=await transact(mut)}catch(e){}busy=false;if(!r.ok)ask(esc(failText(fail,r)),()=>{});render();return r.ok}
 function submitShift(){if(busy)return;readForm();const old=editId&&S.shifts.find(x=>x.id===editId);
  const r=parseShift(F,fid,old?old.demo:false);
  if(r.E.length){$('#fe').innerHTML=r.E.slice(0,6).map(esc).join('<br>');return}
@@ -357,28 +370,129 @@ function shiftAct(a,id){
  else if(a==='sCancel'){formOpen=false;editId=null;msg=null;render()}
  else if(a==='sDel')delShift(id);
  else if(a==='sSave')submitShift()}
-document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.f)updatePreview()});
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.f)updatePreview();if(e.target.dataset&&e.target.dataset.e)updatePreviewE()});
+
+/* ---- Cheltuieli ---- */
+const CATS={fuel:'Combustibil',wash:'Spălătorie',service:'Service',tires:'Anvelope',accounting:'Contabilitate',rca:'RCA',casco:'CASCO',itp:'ITP',rovinieta:'Rovinietă',permits:'Autorizații',cashreg:'Casă de marcat',vatintra:'TVA intracomunitar',phone:'Telefon și accesorii',parking:'Parcare',other:'Altele'};
+const TYPES={op:'Operațională',asset:'Investiție / achiziție de activ',tax:'Fiscală',unclassified:'Neclasificată'};
+const MON=['Toate lunile','Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
+const dedOk=v=>v===null||(typeof v==='number'&&isFinite(v)&&v>=0&&v<=100&&DEC(v));
+const dedBad=x=>!dedOk(x.dedPct==null?null:x.dedPct);
+const dedAmt=x=>Math.min(x.paid,Math.round(x.paid*x.dedPct)/100);
+const expAmtBad=x=>!(x.paid>0&&x.paid<=1e6&&DEC(x.paid))||x.date>today()||x.date<'2000-01-01';
+function badShiftSet(){const day={},K=x=>x.date+'|'+(x.demo?1:0),o=new Set();S.shifts.forEach(x=>{day[K(x)]=(day[K(x)]||0)+x.h});
+ S.shifts.forEach(x=>{if(shiftRules(x,day[K(x)]-x.h,true).length)o.add(x.id)});return o}
+function expRules(x){const M=[];
+ if(!(x.paid>0&&x.paid<=1e6))M.push('Suma plătită: între 0 (exclusiv) și 1.000.000');
+ if(!DEC(x.paid))M.push('Valorile au maximum 2 zecimale');
+ if(x.date>today()||x.date<'2000-01-01')M.push('Data: nu poate fi în viitor sau înainte de 2000');
+ if(dedBad(x))M.push('Procent deductibil: număr între 0 și 100, maximum 2 zecimale');
+ if(typeof x.ded==='number'&&(x.ded<0||x.ded>x.paid+1e-9))M.push('Suma deductibilă nu poate depăși suma plătită');
+ if(!['op','asset','tax'].includes(x.type))M.push('Tipul cheltuielii: alege operațională, investiție sau fiscală');
+ if(String(x.supplier||'').length>100)M.push('Furnizor: maximum 100 de caractere');
+ if(String(x.doc||'').length>50)M.push('Număr document: maximum 50 de caractere');
+ if(String(x.note||'').length>200)M.push('Observații: maximum 200 de caractere');
+ return M}
+function expIssues(list){const o=new Map();list.forEach(x=>{const m=expRules(x);if(m.length)o.set(x.id,m)});return o}
+function expStats(y,mo){const inP=x=>vis(x)&&+x.date.slice(0,4)===y&&(!mo||+x.date.slice(5,7)===mo);
+ const bs=badShiftSet(),A=S.exp.filter(inP),AS=S.shifts.filter(inP);
+ const badE=A.filter(expAmtBad),E=A.filter(x=>!expAmtBad(x)),Sh=AS.filter(x=>!bs.has(x.id)),badS=AS.length-Sh.length,by=t=>sum(E.filter(x=>x.type===t),x=>x.paid);
+ const paid=sum(E,x=>x.paid),opc=by('op'),asset=by('asset'),tax=by('tax'),uncl=by('unclassified');
+ const C=E.filter(x=>x.dedPct!=null&&!dedBad(x)),U=E.filter(x=>x.dedPct==null),Bd=E.filter(x=>dedBad(x)),rev=sum(Sh,netOf),h=sum(Sh,x=>x.h),km=sum(Sh,x=>x.km),profit=rev-opc;
+ return{A,E,Sh,paid,opc,asset,tax,uncl,nUncl:E.filter(x=>x.type==='unclassified').length,ded:sum(C,dedAmt),dedUnc:sum(U,x=>x.paid),nDedUnc:U.length,nDedBad:Bd.length,nBadE:badE.length,nBadS:badS,rev,h,km,profit,margin:ratio(profit,rev),cpk:ratio(opc,km),cph:ratio(opc,h),cash:rev-paid}}
+const newE=()=>({date:today(),cat:'fuel',paid:'',ded:'unc',pct:'',type:'op',supplier:'',doc:'',note:''});
+const fE=x=>({date:x.date,cat:x.cat,paid:String(x.paid),ded:x.dedPct==null?'unc':[0,50,100].includes(x.dedPct)?String(x.dedPct):'custom',pct:x.dedPct==null||[0,50,100].includes(x.dedPct)?'':String(x.dedPct),type:x.type==='unclassified'?'':x.type,supplier:x.supplier||'',doc:x.doc||'',note:x.note||''});
+const ei=(l,k,t)=>`<label>${l}<input data-e="${k}" ${t?'maxlength="200"':'inputmode="decimal" placeholder="0"'} value="${esc(EF[k]==null?'':EF[k])}"></label>`;
+function ecard(x){const bd=dedBad(x),dl=x.dedPct==null?'Deductibilitate neconfirmată':bd?'Procent deductibil invalid ('+esc(String(x.dedPct))+'): exclus din totalurile deductibile':'Deductibil '+f1(x.dedPct)+'% = '+fm(dedAmt(x));
+ return `<div class="cd"><div class="row" style="border:0;padding:0"><b>${dmy(x.date)} · ${esc(CATS[x.cat]||x.cat)}</b><b>${fm(x.paid)}</b></div>
+ <p>${esc(TYPES[x.type]||x.type)} · ${dl}${x.supplier?'<br>'+esc(x.supplier)+(x.doc?' · '+esc(x.doc):''):x.doc?'<br>'+esc(x.doc):''} ${x.demo?'<span class="tg dm">DEMO</span>':''}${EIM.has(x.id)?'<span class="tg es">De verificat</span>':''}${expAmtBad(x)?'<span class="tg es">Exclusă din calcule</span>':''}${x.note?'<br>'+esc(x.note):''}</p>
+ <button data-a="eEdit" data-id="${esc(x.id)}">Editează</button><button class="d" data-a="eDel" data-id="${esc(x.id)}">Șterge</button></div>`}
+function expPg(){
+ if(eFormOpen)return expForm();
+ EIM=expIssues(S.exp);
+ const yrs=[...new Set(S.exp.map(x=>+x.date.slice(0,4)).concat(S.shifts.map(x=>+x.date.slice(0,4)),new Date().getFullYear(),ey))].sort((a,b)=>b-a);
+ const st=expStats(ey,eo),nEx=st.nBadE+st.nBadS,inc=st.nUncl>0||nEx>0,tg=inc?'Incomplet':'Realizat',tc=inc?'es':'re',dI=st.nDedBad>0||st.nBadE>0;
+ const L=st.A.map((x,i)=>[x,i]).filter(p=>!ec||p[0].cat===ec).sort((a,b)=>a[0].date<b[0].date?1:a[0].date>b[0].date?-1:b[1]-a[1]).map(p=>p[0]);
+ const cats=Object.keys(CATS).map(k=>{const a=st.E.filter(x=>x.cat===k),bd=a.filter(x=>dedBad(x));return a.length?`<div class="row"><span>${CATS[k]} (${a.length})<br><span class="mu">deductibil confirmat ${fm(sum(a.filter(x=>x.dedPct!=null&&!dedBad(x)),dedAmt))} · neconfirmat ${fm(sum(a.filter(x=>x.dedPct==null),x=>x.paid))}${bd.length?' · procent invalid (exclus) '+bd.length:''}</span></span><b>${fm(sum(a,x=>x.paid))}</b></div>`:''}).join('');
+ const mons=eo?'':[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>{const a=st.E.filter(x=>+x.date.slice(5,7)===m);return a.length?`<div class="row"><span>${MON[m]} (${a.length})</span><b>${fm(sum(a,x=>x.paid))}</b></div>`:''}).join('');
+ const nI=EIM.size;
+ return `<h2>Cheltuieli</h2>${msgBox()}${nI?'<div class="cd" style="border-color:var(--w)"><b>'+nI+' cheltuieli de verificat</b><p>Nu respectă regulile curente (păstrate nemodificate; cele cu valori invalide sunt excluse din calcule). Editează-le pentru a le corecta.</p></div>':''}<button class="p" data-a="eNew">+ Cheltuială nouă</button>
+ <div class="grid" style="margin-top:12px"><label>An<select data-g="ey">${yrs.map(y=>opt(String(y),String(ey),y)).join('')}</select></label><label>Lună<select data-g="eo">${MON.map((m,i)=>opt(String(i),String(eo),m)).join('')}</select></label></div>
+ <label>Categorie (doar pentru listă)<select data-g="ec">${opt('',ec,'Toate categoriile')}${Object.keys(CATS).map(k=>opt(k,ec,CATS[k])).join('')}</select></label>
+ ${hasDemo()?viewSel():''}
+ <h2>Indicatori pentru perioadă</h2><div class="grid">${kpi('Total plătit',fm(st.paid),tg,tc)}${kpi('Cheltuieli operaționale',fm(st.opc),tg,tc)}
+ ${kpi('Deductibil confirmat',fm(st.ded),dI?'Incomplet':'Confirmat de tine',dI?'es':'re')}${kpi('Deductibilitate neconfirmată',fm(st.dedUnc),st.nDedUnc?st.nDedUnc+' neconfirmate':'Totul confirmat',st.nDedUnc?'es':'re')}
+ ${kpi('Cost operațional / km',rf(st.cpk,fm),tg,tc)}${kpi('Cost operațional / oră',rf(st.cph,fm),tg,tc)}
+ ${kpi('Profit operațional',fm(st.profit),tg,tc)}${kpi('Marjă operațională',rf(st.margin,v=>f1(v*100)+' %'),tg,tc)}</div>
+ <p style="margin-top:8px">Profit operațional = venit după comision − cheltuieli operaționale, înainte de taxe. ${st.nUncl?'<b>'+st.nUncl+' cheltuieli neclasificate ('+fm(st.uncl)+') sunt excluse din costul operațional; clasifică-le pentru un rezultat complet.</b> ':''}${nEx?'<b>'+nEx+' înregistrări cu valori invalide (cheltuieli sau ture) sunt excluse din calcule; vezi etichetele „Exclusă din calcule”.</b> ':''}${st.nDedBad?'<b>'+st.nDedBad+' cheltuieli cu procent deductibil invalid sunt excluse din totalurile deductibile.</b> ':''}Deductibilitatea nu reduce suma plătită. CAS, CASS și impozitul pe venit nu sunt calculate.</p>
+ <div class="cd"><b>Flux de numerar înainte de finanțare</b> <span class="tg es">${inc?'Incomplet · aproximare':'Aproximare'}</span>
+ <div class="row"><span>Venit după comision (din ture)</span><b>${fm(st.rev)}</b></div><div class="row"><span>− Cheltuieli operaționale</span><b>${fm(st.opc)}</b></div>
+ <div class="row"><span>− Investiții / achiziții de active</span><b>${fm(st.asset)}</b></div><div class="row"><span>− Plăți fiscale</span><b>${fm(st.tax)}</b></div>
+ ${st.nUncl?`<div class="row"><span>− Neclasificate</span><b>${fm(st.uncl)}</b></div>`:''}<div class="row"><span><b>Flux net</b></span><b>${fm(st.cash)}</b></div>
+ <p>Folosește venitul din ture după comision, nu plățile Bolt primite efectiv. Rata creditului și taxele pe venit nu sunt incluse.</p></div>
+ <div class="cd"><b>Totaluri pe categorii</b>${cats||'<p>Nu există cheltuieli valide în perioadă.</p>'}</div>${mons?'<div class="cd"><b>Totaluri pe luni</b>'+mons+'</div>':''}
+ <h2>Istoric</h2>${L.length?L.slice(0,100).map(ecard).join('')+(L.length>100?'<p>Se afișează primele 100 din '+L.length+' cheltuieli.</p>':''):'<p>Nu există cheltuieli pentru filtrele selectate.</p>'}`}
+function expForm(){const f=EF;return `<h2>${eEditId?'Editează cheltuiala':'Cheltuială nouă'}</h2>${msgBox()}<div class="cd" id="ef"><label>Data plății<input type="date" data-e="date" max="${today()}" value="${esc(f.date)}"></label>
+ <label>Categorie<select data-e="cat">${Object.keys(CATS).map(k=>opt(k,f.cat,CATS[k])).join('')}</select></label>
+ ${ei('Suma efectiv plătită (RON)','paid')}
+ <label>Deductibilitate fiscală<select data-e="ded">${opt('unc',f.ded,'Neconfirmată')}${opt('0',f.ded,'0%')}${opt('50',f.ded,'50%')}${opt('100',f.ded,'100%')}${opt('custom',f.ded,'Procent personalizat')}</select></label>
+ <div id="ecw">${ei('Procent deductibil (%)','pct')}</div>
+ <label>Tip cheltuială<select data-e="type">${f.type===''?opt('','','— alege tipul —'):''}${opt('op',f.type,'Operațională (cost curent)')}${opt('asset',f.type,'Investiție / achiziție de activ')}${opt('tax',f.type,'Fiscală (plată de taxe)')}</select></label>
+ <p>Comisionul Bolt este deja scăzut din venit, iar rata creditului nu se înregistrează aici.</p>
+ ${ei('Furnizor (opțional)','supplier',1)}${ei('Număr document (opțional)','doc',1)}${ei('Observații (opțional)','note',1)}
+ <div class="cd" id="epv"></div><p id="ee" style="color:var(--r)"></p>
+ <button class="p" data-a="eSave">Salvează cheltuiala</button><button data-a="eCancel">Anulează</button></div>`}
+function readEForm(){document.querySelectorAll('#ef [data-e]').forEach(el=>{EF[el.dataset.e]=el.value})}
+function toggleE(){const e=document.querySelector('#ef [data-e="ded"]');$('#ecw').style.display=e&&e.value==='custom'?'':'none'}
+function updatePreviewE(){readEForm();const v=num(EF.paid),p=isFinite(v)?v:0;let dl;
+ if(EF.ded==='unc')dl='neconfirmată';else{const pc=EF.ded==='custom'?num(EF.pct):+EF.ded;dl=isFinite(pc)?fm(Math.round(p*pc)/100)+' ('+f1(pc)+'%)':'—'}
+ $('#epv').innerHTML=`<div class="row"><span>Ieșire efectivă de bani</span><b>${fm(p)}</b></div><div class="row"><span>Sumă deductibilă</span><b>${dl}</b></div><p>Procentul este introdus de tine și este ilustrativ, nu o recomandare fiscală. Deductibilitatea nu reduce suma plătită.</p>`}
+function parseExp(f,id,demo){const E=[];
+ const P=(k,l)=>{const raw=String(f[k]==null?'':f[k]).trim();if(raw===''){E.push(l+': completează câmpul');return 0}const v=num(raw);if(!isFinite(v)){E.push(l+': format invalid');return 0}return v};
+ if(!D(f.date))E.push('Data: invalidă');
+ if(!Object.keys(CATS).includes(f.cat))E.push('Categoria este invalidă');
+ const paid=P('paid','Suma plătită');let dp=null;
+ if(f.ded==='unc')dp=null;else if(['0','50','100'].includes(f.ded))dp=+f.ded;else if(f.ded==='custom')dp=P('pct','Procent deductibil');else E.push('Deductibilitatea este invalidă');
+ if(!['op','asset','tax'].includes(f.type))E.push('Tipul cheltuielii: alege operațională, investiție sau fiscală');
+ const obj={id,date:f.date,cat:f.cat,paid,ded:dp==null?0:Math.round(paid*dp)/100,dedPct:dp,supplier:String(f.supplier||'').trim(),doc:String(f.doc||'').trim(),note:String(f.note||'').trim(),type:f.type,demo:!!demo};
+ if(!E.length)E.push(...expRules(obj));
+ return{E,obj}}
+const eSig=x=>[x.date,x.cat,x.paid,x.type,String(x.supplier||'').toLowerCase(),String(x.doc||'').toLowerCase()].join('|');
+const eDup=(x,o)=>x.id!==o.id&&!!x.demo===!!o.demo&&(eSig(x)===eSig(o)||(o.doc&&o.supplier&&String(x.doc||'').toLowerCase()===o.doc.toLowerCase()&&String(x.supplier||'').toLowerCase()===o.supplier.toLowerCase()));
+function submitExp(){if(busy)return;readEForm();const old=eEditId&&S.exp.find(x=>x.id===eEditId);
+ const r=parseExp(EF,efid,old?old.demo:false);
+ if(r.E.length){$('#ee').innerHTML=r.E.slice(0,6).map(esc).join('<br>');return}
+ if(S.exp.some(x=>eDup(x,r.obj)))ask('Există deja o cheltuială identică sau cu același furnizor și număr de document. Salvezi totuși?',()=>persistExp(r.obj,!!eEditId,eEditSig));
+ else persistExp(r.obj,!!eEditId,eEditSig)}
+function expAct(a,id){
+ if(a==='eNew'){EF=newE();eEditId=null;eEditSig=undefined;efid=genId();eFormOpen=true;msg=null;render();scrollTo(0,0)}
+ else if(a==='eEdit'){const x=S.exp.find(y=>y.id===id);if(!x)return;EF=fE(x);eEditId=x.id;eEditSig=JSON.stringify(x);efid=x.id;eFormOpen=true;msg=null;render();scrollTo(0,0)}
+ else if(a==='eCancel'){eFormOpen=false;eEditId=null;msg=null;render()}
+ else if(a==='eDel')delExp(id);
+ else if(a==='eSave')submitExp()}
 
 /* ---- evenimente ---- */
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.g){const k=t.dataset.g,v=t.value;if(k==='fy'&&/^\d{4}$/.test(v))fy=+v;else if(k==='fmo'&&/^(0|[1-9]|1[0-2])$/.test(v))fmo=+v;else if(k==='fs'&&['real','demo','all'].includes(v))fs=v;render();return}
+ if(t.dataset.g){const k=t.dataset.g,v=t.value;if(k==='fy'&&/^\d{4}$/.test(v))fy=+v;else if(k==='fmo'&&/^(0|[1-9]|1[0-2])$/.test(v))fmo=+v;else if(k==='fs'&&['real','demo','all'].includes(v))fs=v;else if(k==='ey'&&/^\d{4}$/.test(v))ey=+v;else if(k==='eo'&&/^(0|[1-9]|1[0-2])$/.test(v))eo=+v;else if(k==='ec'&&(v===''||Object.keys(CATS).includes(v)))ec=v;render();return}
  if(t.dataset.f){toggleF();updatePreview();return}
+ if(t.dataset.e){toggleE();updatePreviewE();return}
  const p=t.dataset.p;if(!p)return;if(busy){render();return}
  let v=t.type==='checkbox'?t.checked:t.value;
  if('n' in t.dataset){const l=LIM[p]||[0,1e9];v=num(v);if(!isFinite(v)||v<l[0]||v>l[1]){render();return ask(`Valoare invalidă. Introdu un număr între ${l[0]} și ${l[1]}. Nu s-a modificat nimic.`,()=>{})}}
  else if(typeof v==='string'){v=v.trim().slice(0,200);const m=p.match(/^s\.tax\.\d+\.(v|d)$/);
   if(m&&v!==''&&(m[1]==='v'?!isFinite(num(v)):!D(v))){render();return ask(m[1]==='v'?'Valoarea fiscală trebuie să fie un număr, fără simboluri.':'Data trebuie să fie în formatul AAAA-LL-ZZ.',()=>{})}}
- setP(p,v);save().then(render)});
+ runUI(()=>setP(p,v),'Setarea NU a fost salvată.')});
 document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){page=g.dataset.go;msg=null;scrollTo(0,0);render();return}
  const a=e.target.dataset.a;if(!a)return;
- if(a==='theme'){S.theme=document.documentElement.dataset.t==='dark'?'light':'dark';await save();render()}
+ if(a==='theme'){const nt=document.documentElement.dataset.t==='dark'?'light':'dark';await runUI(()=>{S.theme=nt},'Tema NU a fost salvată.')}
  if(a==='exp'){S.meta.backup=new Date().toISOString();await save();out=JSON.stringify(Object.assign({app:APP,exportedAt:S.meta.backup},S),null,1);dl(out,'bolt-backup-'+today()+'.json');render()}
  if(a==='prev'){out=(await ST.get(KEY+'_prev'))||'';dl(out,'bolt-copie-anterioara-'+today()+'.json');render()}
  if(a==='reload')location.reload();
  if(/^s[A-Z]/.test(a))shiftAct(a,e.target.dataset.id);
+ if(/^e[A-Z]/.test(a))expAct(a,e.target.dataset.id);
  if(a==='impt')doImport($('#tx').value);
  if(a==='demoOn')demo();
- if(a==='demoOff')ask('Ștergi toate înregistrările DEMO? Datele tale reale rămân.',async()=>{if(busy)return;S.shifts=S.shifts.filter(x=>!x.demo);S.exp=S.exp.filter(x=>!x.demo);await save();render()});
+ if(a==='demoOff')ask('Ștergi toate înregistrările DEMO? Datele tale reale rămân.',async()=>{await runUI(()=>{S.shifts=S.shifts.filter(x=>!x.demo);S.exp=S.exp.filter(x=>!x.demo)},'Ștergerea datelor demo NU a fost salvată.')});
  if(a==='reset'&&conflict)return ask('Resetarea este blocată: a fost detectat un conflict între file. Reîncarcă pagina înainte de resetare. Nimic nu a fost șters.',()=>{});
  if(a==='reset')ask('Ștergi TOATE datele și setările? Copia de siguranță anterioară se șterge doar după ce resetarea este verificată. Acțiunea nu poate fi anulată. Exportă mai întâi un backup.',async()=>{if(busy)return ask('O altă operație este în curs. Încearcă din nou.',()=>{});busy=true;let r;try{r=await resetApply()}finally{busy=false}render();if(!r.ok)ask(esc(r.msg),()=>{});else if(r.note)ask(esc(r.note),()=>{})},'RESETARE')});
 
@@ -388,7 +502,7 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
  if(raw&&!blocked){let o=null;try{o=JSON.parse(raw)}catch(e){}
   const r=o&&typeof o==='object'?prep(o):{errs:['x']};
   if(r.errs.length){blocked=true;why=W0}
-  else if(o.v<SCHEMA){const sn=await snap();if(!sn.ok){blocked=true;why='Migrarea datelor a fost oprită: copia de siguranță nu a putut fi verificată. Datele nu au fost modificate.'}
+  else if(o.v<SCHEMA){const sn=await snap();if(!sn.ok){blocked=true;why='Migrarea datelor a fost oprită: copia de siguranță nu a putut fi verificată. Nu s-a scris nimic în datele existente.'}
    else{S=r.d;await save();recovered={s:S.shifts.length,e:S.exp.length,at:S.meta.saved}}}
   else{S=r.d;recovered={s:S.shifts.length,e:S.exp.length,at:S.meta.saved}}}
  if(mode!=='none'&&!blocked){try{hasPrev=!!(await ST.get(KEY+'_prev'))}catch(e){}}
