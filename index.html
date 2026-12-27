@@ -39,17 +39,20 @@ nav a.on{color:var(--g);font-weight:700}
 <header><h1>Bolt <b>Tracker</b> 2027</h1><button id="th" data-a="theme">Temă</button></header>
 <div id="bn"></div><main id="app"></main><nav id="nav"></nav><div id="m"></div>
 <script>
-const APP='0.3.1',SCHEMA=4,KEY='bbt2027',$=s=>document.querySelector(s);
+const APP='0.4.2',SCHEMA=6,KEY='bbt2027',$=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fm=n=>new Intl.NumberFormat('ro-RO',{style:'currency',currency:'RON'}).format(n||0);
 const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0),pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const fdt=(i,z)=>i?new Date(i).toLocaleString('ro-RO',{dateStyle:'short',timeStyle:'short'}):z;
 /* Fără valori personale în cod: toate valorile pornesc de la zero și se introduc în Setări. */
-const DEF=()=>({v:SCHEMA,theme:null,meta:{backup:null,saved:null,rev:0},shifts:[],exp:[],s:{mT:0,aT:0,hrs:0,rph:0,acc:0,regime:'real',vatNormal:false,vatIntra:false,
+const DEF=()=>({v:SCHEMA,theme:null,meta:{backup:null,saved:null,rev:0},shifts:[],exp:[],fiscal:DEFFISC(),s:{mT:0,aT:0,hrs:0,rph:0,acc:0,regime:'real',vatNormal:false,vatIntra:false,
  loan:{bal:0,rate:0,inst:0,months:0},
  tax:['Plafon CAS (RON)','Plafon CASS (RON)','Cotă impozit pe venit (%)','Plafon înregistrare TVA (RON)'].map(n=>({n,v:'',src:'',d:'',ok:false}))}});
-let S=DEF(),page='home',mode='none',out='',blocked=false,why='',vfail=false,conflict=false,recovered=null,lost=false,demoBusy=false,pers,hasPrev=false,q=Promise.resolve(),fs='real',fy=new Date().getFullYear(),fmo=new Date().getMonth()+1,formOpen=false,F={},editId=null,fid='',busy=false,msg=null,editSig,ISM=new Map(),lastRaw='',failState=null,eFormOpen=false,EF={},eEditId=null,eEditSig,efid='',ey=new Date().getFullYear(),eo=new Date().getMonth()+1,ec='',EIM=new Map(),BSX=new Set();
+const FPD=(w,src)=>({minWage:w,casRate:25,casM1:12,casM2:24,cassRate:10,cassMin:6,cassMax:72,taxRate:10,vatRate:null,vatThreshold:null,ok:false,src,date:''});
+const DEFPL=()=>({casVol:false,casVolDed:false,casBase:'min',cassExc:'unknown',revMode:'app',accBasis:'net',accRev:null,accComm:null,accCommDed:'unknown',cash:null,fcMonthly:null,lossCarry:false,otherInc:false,adj:[],amort:[]});
+const DEFFISC=()=>({vat:{normal:'unknown',intra:'unknown'},years:{2026:FPD(4050,'Furnizat de utilizator; de verificat la ANAF sau contabil'),2027:FPD(4325,'Furnizat de utilizator; salariu minim provizoriu, de verificat')},plan:{},vatRecs:[]});
+let S=DEF(),page='home',mode='none',out='',blocked=false,why='',vfail=false,conflict=false,recovered=null,lost=false,demoBusy=false,pers,hasPrev=false,q=Promise.resolve(),fs='real',fy=new Date().getFullYear(),fmo=new Date().getMonth()+1,formOpen=false,F={},editId=null,fid='',busy=false,msg=null,editSig,ISM=new Map(),lastRaw='',failState=null,eFormOpen=false,EF={},eEditId=null,eEditSig,efid='',ey=new Date().getFullYear(),eo=new Date().getMonth()+1,ec='',EIM=new Map(),BSX=new Set(),xy=new Date().getFullYear(),fv='dash',SIM=['','','',''],XF=null;
 
 /* ---- stocare (cu verificare prin recitire) ---- */
 const ST={
@@ -85,7 +88,7 @@ async function writeS(){failState=null;const pS=S.meta.saved,pR=S.meta.rev;let j
   const st=await settle(j);
   if(st==='ours'){const o=JSON.parse(j);S.meta.saved=o.meta.saved;S.meta.rev=o.meta.rev;vfail=false;lastRaw=j;mark();return'ok'}
   vfail=true;return failState=st}}
-const snap0=()=>JSON.stringify({shifts:S.shifts,exp:S.exp,s:S.s,theme:S.theme}),back=b=>{const o=JSON.parse(b);S.shifts=o.shifts;S.exp=o.exp;S.s=o.s;S.theme=o.theme};
+const snap0=()=>JSON.stringify({shifts:S.shifts,exp:S.exp,s:S.s,theme:S.theme,fiscal:S.fiscal}),back=b=>{const o=JSON.parse(b);S.shifts=o.shifts;S.exp=o.exp;S.s=o.s;S.theme=o.theme;S.fiscal=o.fiscal};
 function transact(mut){const p=q.then(()=>lock(()=>runTx(mut)));q=p.then(()=>{},()=>{});return p}
 async function runTx(mut){
  if(blocked)return{ok:false,state:'broken'};if(conflict)return{ok:false,state:'newer'};
@@ -174,9 +177,6 @@ function home(){
  <h2>Estimări din setări</h2><div class="grid">${kpi('Venit anual estimat',fm(estA),'Estimat','es')}${kpi('Venit lunar estimat',fm(estA/12),'Estimat','es')}</div>
  <p style="margin-top:10px">Venit după comision = venitul Bolt după comision + bacșișuri și bonusuri adăugate separat; înainte de cheltuieli și taxe. Rata creditului nu este cheltuială și nu intră în profit.</p>`}
 
-function taxPg(){return dev('Taxe','Calculul CAS, CASS, impozit și TVA nu este implementat în această versiune. Parametrii se introduc în Setări.')+
- '<div class="cd">'+S.s.tax.map(t=>`<div class="row"><span>${esc(t.n)}</span><span class="tg ${t.v!==''&&t.ok?'re':'es'}">${t.v===''?'Neintrodus':t.ok?'Verificat':'Neverificat'}</span></div>`).join('')+'</div>'}
-
 function more(){return `<h2>Mai mult</h2><div class="cd">${[['loan','Credit','În dezvoltare'],['an','Analiză','În dezvoltare'],['set','Setări',''],['data','Date și backup','']].map(a=>`<div class="row" data-go="${a[0]}"><b>${a[1]}</b><span class="mu">${a[2]||'›'}</span></div>`).join('')}</div><p>Versiune ${APP} · schema ${SCHEMA}</p>`}
 
 function settings(){const s=S.s,l=s.loan,r=l.rate/1200,i=l.bal*r;
@@ -186,10 +186,9 @@ function settings(){const s=S.s,l=s.loan,r=l.rate/1200,i=l.bal*r;
  <div class="cd"><b>Ținte și venit</b>${inp('Țintă lunară (RON)','s.mT',s.mT)}${inp('Țintă anuală (RON)','s.aT',s.aT)}${inp('Ore de lucru planificate / an','s.hrs',s.hrs)}${inp('Venit estimat pe oră (RON, după comision)','s.rph',s.rph)}${inp('Buget contabilitate (RON / an)','s.acc',s.acc)}</div>
  <div class="cd"><b>Credit auto</b>${inp('Sold (RON)','s.loan.bal',l.bal)}${inp('Dobândă anuală (%)','s.loan.rate',l.rate)}${inp('Rată lunară (RON)','s.loan.inst',l.inst)}${inp('Obiectiv rambursare (luni)','s.loan.months',l.months)}
  <p style="margin-top:10px">Dobândă lunară aprox.: <b>${fm(i)}</b> <span class="tg es">Estimat</span><br>Durată la rata curentă: <b>${n}</b> <span class="tg es">Estimat</span><br>Plată lunară necesară pentru obiectiv: <b>${fm(need)}</b> <span class="tg es">Estimat</span></p></div>
- <div class="cd"><b>Fiscal</b><p>Fără valori preîncărcate. Introdu doar valori verificate la ANAF sau la contabil și notează sursa.</p>
+ <div class="cd"><b>Fiscal</b><p>Parametrii fiscali pe ani și opțiunile contribuabilului se configurează în fila Taxe. Aici rămân regimul PFA și statutul TVA (implicit necunoscut).</p>
  ${sel('Regim PFA','s.regime',s.regime,[['real','Sistem real'],['norma','Normă de venit']])}
- ${chk('Plătitor TVA normal','s.vatNormal',s.vatNormal)}${chk('Înregistrat TVA intracomunitar','s.vatIntra',s.vatIntra)}
- ${s.tax.map((t,k)=>`<div style="border-top:1px solid var(--bd);margin-top:14px">${inp(esc(t.n),'s.tax.'+k+'.v',t.v,1)}${inp('Sursă','s.tax.'+k+'.src',t.src,1)}${inp('Data verificării','s.tax.'+k+'.d',t.d,1)}${chk('Verificat de mine','s.tax.'+k+'.ok',t.ok)}</div>`).join('')}</div>`}
+ ${sel('TVA normal (plătitor)','fiscal.vat.normal',S.fiscal.vat.normal,[['unknown','Necunoscut'],['yes','Da'],['no','Nu']])}${sel('TVA intracomunitar (înregistrat)','fiscal.vat.intra',S.fiscal.vat.intra,[['unknown','Necunoscut'],['yes','Da'],['no','Nu']])}</div>`}
 
 function data(){const nd=S.shifts.filter(x=>x.demo).length+S.exp.filter(x=>x.demo).length;
  return `<h2>Date și backup</h2><div class="cd"><p>Ture: ${S.shifts.length} · Cheltuieli: ${S.exp.length} · Demo: ${nd}</p>
@@ -206,10 +205,10 @@ function data(){const nd=S.shifts.filter(x=>x.demo).length+S.exp.filter(x=>x.dem
 
 const pages={home,shifts:shiftsPg,
  exp:expPg,
- tax:taxPg,more,loan:()=>dev('Credit','Graficul de rambursare și rambursările anticipate vor fi adăugate ulterior. Estimările de bază sunt în Setări.'),
+ tax:fiscPg,more,loan:()=>dev('Credit','Graficul de rambursare și rambursările anticipate vor fi adăugate ulterior. Estimările de bază sunt în Setări.'),
  an:()=>dev('Analiză','Trenduri, cost pe km și realizarea țintelor vor fi adăugate ulterior.'),set:settings,data};
 const tabs=[['home','Acasă'],['shifts','Ture'],['exp','Cheltuieli'],['tax','Taxe'],['more','Mai mult']];
-function render(){const y=scrollY;if(formOpen&&page==='shifts'&&$('#sf'))readForm();if(eFormOpen&&page==='exp'&&$('#ef'))readEForm();if(fs==='demo'&&!hasDemo())fs='real';
+function render(){const y=scrollY;if(formOpen&&page==='shifts'&&$('#sf'))readForm();if(eFormOpen&&page==='exp'&&$('#ef'))readEForm();if(XF&&page==='tax'&&$('#xf'))readXForm();if(fs==='demo'&&!hasDemo())fs='real';
  document.documentElement.dataset.t=S.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
  const g=['loan','an','set','data'].includes(page)?'more':page;
  $('#nav').innerHTML=tabs.map(t=>`<a data-go="${t[0]}" class="${t[0]===g?'on':''}">${t[1]}</a>`).join('');
@@ -223,13 +222,24 @@ const MIG={1:o=>{const s=o.s;if(!s||typeof s!=='object'||Array.isArray(s))throw 
  2:o=>{if(!Array.isArray(o.shifts))throw 0;o.shifts=o.shifts.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x))throw 0;const y=Object.assign({},x,{inc:x.gross,base:'before',note:''});delete y.gross;return y});o.v=3},
  3:o=>{if(!Array.isArray(o.exp))throw 0;const M={combustibil:'fuel','spălat':'wash','spălătorie':'wash',service:'service',contabilitate:'accounting'};
   o.exp=o.exp.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x))throw 0;const lab=typeof x.cat==='string'?x.cat.trim():'',k=M[lab.toLowerCase()];
-   return Object.assign({},x,{cat:k||'other',supplier:'',doc:'',note:k||!lab?'':('Categorie veche: '+lab).slice(0,200),type:'unclassified',dedPct:null})});o.v=4}};
+   return Object.assign({},x,{cat:k||'other',supplier:'',doc:'',note:k||!lab?'':('Categorie veche: '+lab).slice(0,200),type:'unclassified',dedPct:null})});o.v=4},
+ 4:o=>{if(!Array.isArray(o.exp))throw 0;const s=o.s&&typeof o.s==='object'?o.s:{};
+  o.exp=o.exp.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x))throw 0;return Object.assign({},x,{taxKind:null,taxYear:null})});
+  o.fiscal=DEFFISC();o.fiscal.vat={normal:s.vatNormal===true?'yes':'unknown',intra:s.vatIntra===true?'yes':'unknown'};o.v=5},
+ 5:o=>{if(!Array.isArray(o.exp))throw 0;o.exp=o.exp.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x))throw 0;return Object.assign({taxPeriod:null},x)});
+  const f=o.fiscal;if(f&&typeof f==='object'&&!Array.isArray(f)){
+   if(Array.isArray(f.vatRecs))f.vatRecs=f.vatRecs.map(r=>r&&typeof r==='object'&&!Array.isArray(r)?Object.assign({recov:'unknown'},r):r);
+   if(f.plan&&typeof f.plan==='object'&&!Array.isArray(f.plan))for(const k of Object.keys(f.plan)){const p=f.plan[k];if(p&&typeof p==='object'&&!Array.isArray(p))f.plan[k]=Object.assign({accComm:null,accCommDed:'unknown'},p,{accBasis:p.accRev!=null?'unknown':'net'})}}
+  o.v=6}};
 function migrate(o){o=JSON.parse(JSON.stringify(o));while(o.v<SCHEMA){const f=MIG[o.v];if(!f)throw 0;f(o)}if(o.v!==SCHEMA)throw 0;return o}
 function prep(o){try{const r=prep0(o);if(!r.errs.length){const c=prep0(JSON.parse(JSON.stringify(r.d)));if(c.errs.length)return{errs:['Verificare internă eșuată: '+c.errs[0]]}}return r}catch(e){return{errs:['Structură invalidă sau incompletă.']}}}
 function prep0(o){const E=[];
  if(!o||typeof o!=='object'||!Number.isInteger(o.v)||o.v<1)return{errs:['Versiunea schemei lipsește sau este invalidă.']};
  if(o.v>SCHEMA)return{errs:['Backup dintr-o versiune mai nouă a aplicației (schema '+o.v+').']};
- o=migrate(o);const d=DEF(),s=o.s;
+ const originalSchema=o.v;
+ o=migrate(o);
+ if(originalSchema===6){try{checkFiscal(o.fiscal,o.app===APP)}catch(e){return{errs:['Secțiunea fiscală este incompletă sau invalidă. Folosește un backup integral.']}}}
+ const d=DEF(),s=o.s;
  const N=(x,l,mx)=>{if(typeof x!=='number'||!isFinite(x)||x<0||x>(mx||1e9)){if(E.length<8)E.push(l+' invalid');return 0}return x};
  const T=(x,l)=>{if(x==null||x==='')return'';if(typeof x!=='string'||x.length>200){if(E.length<8)E.push(l+' invalid');return''}return x};
  const B=x=>x===true,I=x=>x===null||x==null?null:(typeof x==='string'&&!isNaN(Date.parse(x))?x:(E.length<8&&E.push('dată meta invalidă'),null));
@@ -251,9 +261,13 @@ function prep0(o){const E=[];
   d.shifts.push({id:x.id,date:x.date,h:N(x.h,L+'ore'),km:N(x.km,L+'km'),rides:N(x.rides,L+'curse'),inc:N(x.inc,L+'venit'),base:['before','after'].includes(x.base)?x.base:(E.push(L+'tip venit invalid'),'after'),comm:N(x.comm,L+'comision'),tips:N(x.tips,L+'bacșiș'),bonus:N(x.bonus,L+'bonus'),note:x.note==null?'':(typeof x.note==='string'&&x.note.length<=5000?x.note:(E.push(L+'observații invalide'),'')),demo:B(x.demo)})}
  for(let i=0;i<o.exp.length&&E.length<8;i++){const x=o.exp[i];if(!ok(x,'Cheltuială',i))continue;const L='Cheltuială '+(i+1)+': ';
   const T2=(v,l)=>v==null?'':(typeof v==='string'&&v.length<=5000?v:(E.push(l+' invalid'),''));
+  const tkk=x.taxKind==null?null:(['cas','cass','income','vat','other'].includes(x.taxKind)?x.taxKind:(E.push(L+'tip plată fiscală invalid'),null)),tky=x.taxYear==null?null:(Number.isInteger(x.taxYear)&&x.taxYear>=2000&&x.taxYear<=2100?x.taxYear:(E.push(L+'an fiscal invalid'),null)),tkp=x.taxPeriod==null?null:(typeof x.taxPeriod==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.taxPeriod)?x.taxPeriod:(E.push(L+'perioadă fiscală invalidă'),null));
   const cat=Object.keys(CATS).includes(x.cat)?x.cat:(E.push(L+'categorie invalidă'),'other'),type=['op','asset','tax','unclassified'].includes(x.type)?x.type:(E.push(L+'tip invalid'),'unclassified');
   const dp=x.dedPct===null||typeof x.dedPct==='number'||(typeof x.dedPct==='string'&&x.dedPct.length<=50)?x.dedPct:(E.push(L+'procent deductibil: tip invalid'),null);
-  d.exp.push({id:x.id,date:x.date,cat,paid:N(x.paid,L+'plătit'),ded:x.ded==null?0:(typeof x.ded==='number'?x.ded:(E.push(L+'sumă deductibilă invalidă'),0)),dedPct:dp,supplier:T2(x.supplier,L+'furnizor'),doc:T2(x.doc,L+'document'),note:T2(x.note,L+'observații'),type,demo:B(x.demo)})}
+  d.exp.push({id:x.id,date:x.date,cat,paid:N(x.paid,L+'plătit'),ded:x.ded==null?0:(typeof x.ded==='number'?x.ded:(E.push(L+'sumă deductibilă invalidă'),0)),dedPct:dp,supplier:T2(x.supplier,L+'furnizor'),doc:T2(x.doc,L+'document'),note:T2(x.note,L+'observații'),type,taxKind:tkk,taxYear:tky,taxPeriod:tkp,demo:B(x.demo)})}
+ d.fiscal=prepFisc(o.fiscal,E);
+ const seen=new Set();
+ for(const x of fiscalRows(d.fiscal)){const id=x.id.trim();if(!id||seen.has(id)){E.push('Identificator fiscal lipsă sau duplicat.');break}seen.add(id)}
  return{d,errs:E,orig:o,warn:E.length?0:shiftIssues(d.shifts).size+expIssues(d.exp).size}}
 
 /* ---- import / export / demo ---- */
@@ -270,7 +284,7 @@ function demo(){if(demoBusy||busy)return;demoBusy=true;
  const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-';
  runUI(()=>{const dup=a=>a.some(x=>x.demo||/^demo-/.test(x.id));if(dup(S.shifts)||dup(S.exp))return'Datele demonstrative sunt deja încărcate. Șterge-le mai întâi dacă vrei să le reîncarci.';
   [[6,120,11,440,80,20,0],[5.5,98,9,400,72,0,15],[7,140,13,520,95,30,0],[4,70,8,260,47,10,0]].forEach((a,i)=>S.shifts.push({id:'demo-s'+i,date:ym+pad(Math.min(i+1,d.getDate())),h:a[0],km:a[1],rides:a[2],inc:a[3],base:'before',comm:a[4],tips:a[5],bonus:a[6],note:'',demo:true}));
-  [['fuel',210,'op',50],['wash',40,'op',null],['tires',600,'asset',null],['accounting',200,'op',100]].forEach((a,i)=>S.exp.push({id:'demo-e'+i,date:ym+pad(Math.min(i+1,d.getDate())),cat:a[0],paid:a[1],ded:a[3]==null?0:Math.round(a[1]*a[3])/100,dedPct:a[3],supplier:'',doc:'',note:'',type:a[2],demo:true}))},'Datele demo NU au fost salvate.').then(()=>{demoBusy=false})}
+  [['fuel',210,'op',50],['wash',40,'op',null],['tires',600,'asset',null],['accounting',200,'op',100]].forEach((a,i)=>S.exp.push({id:'demo-e'+i,date:ym+pad(Math.min(i+1,d.getDate())),cat:a[0],paid:a[1],ded:a[3]==null?0:Math.round(a[1]*a[3])/100,dedPct:a[3],supplier:'',doc:'',note:'',type:a[2],taxKind:null,taxYear:null,taxPeriod:null,demo:true}))},'Datele demo NU au fost salvate.').then(()=>{demoBusy=false})}
 
 /* ---- Ture ---- */
 const netOf=x=>(x.base==='after'?x.inc:x.inc-x.comm)+x.tips+x.bonus;
@@ -389,6 +403,9 @@ function expRules(x){const M=[];
  if(dedBad(x))M.push('Procent deductibil: număr între 0 și 100, maximum 2 zecimale');
  if(typeof x.ded==='number'&&(x.ded<0||x.ded>x.paid+1e-9))M.push('Suma deductibilă nu poate depăși suma plătită');
  if(!['op','asset','tax'].includes(x.type))M.push('Tipul cheltuielii: alege operațională, investiție sau fiscală');
+ if(x.type==='tax'&&!x.taxKind)M.push('Plată fiscală: alege tipul (CAS, CASS, impozit, TVA, altele)');
+ if(x.type==='tax'&&['cas','cass','income'].includes(x.taxKind)&&x.taxYear==null)M.push('Plată fiscală: anul fiscal aferent lipsește');
+ if(x.type==='tax'&&x.taxKind==='vat'&&!x.taxPeriod)M.push('Plată TVA: perioada fiscală aferentă lipsește');
  if(String(x.supplier||'').length>100)M.push('Furnizor: maximum 100 de caractere');
  if(String(x.doc||'').length>50)M.push('Număr document: maximum 50 de caractere');
  if(String(x.note||'').length>200)M.push('Observații: maximum 200 de caractere');
@@ -400,12 +417,12 @@ function expStats(y,mo){const inP=x=>vis(x)&&+x.date.slice(0,4)===y&&(!mo||+x.da
  const paid=sum(E,x=>x.paid),opc=by('op'),asset=by('asset'),tax=by('tax'),uncl=by('unclassified');
  const C=E.filter(x=>x.dedPct!=null&&!dedBad(x)),U=E.filter(x=>x.dedPct==null),Bd=E.filter(x=>dedBad(x)),rev=sum(Sh,netOf),h=sum(Sh,x=>x.h),km=sum(Sh,x=>x.km),profit=rev-opc;
  return{A,E,Sh,paid,opc,asset,tax,uncl,nUncl:E.filter(x=>x.type==='unclassified').length,ded:sum(C,dedAmt),dedUnc:sum(U,x=>x.paid),nDedUnc:U.length,nDedBad:Bd.length,nBadE:badE.length,nBadS:badS,rev,h,km,profit,margin:ratio(profit,rev),cpk:ratio(opc,km),cph:ratio(opc,h),cash:rev-paid}}
-const newE=()=>({date:today(),cat:'fuel',paid:'',ded:'unc',pct:'',type:'op',supplier:'',doc:'',note:''});
-const fE=x=>({date:x.date,cat:x.cat,paid:String(x.paid),ded:x.dedPct==null?'unc':[0,50,100].includes(x.dedPct)?String(x.dedPct):'custom',pct:x.dedPct==null||[0,50,100].includes(x.dedPct)?'':String(x.dedPct),type:x.type==='unclassified'?'':x.type,supplier:x.supplier||'',doc:x.doc||'',note:x.note||''});
+const newE=()=>({date:today(),cat:'fuel',paid:'',ded:'unc',pct:'',type:'op',taxKind:'',taxYear:'',taxPeriod:'',supplier:'',doc:'',note:''});
+const fE=x=>({date:x.date,cat:x.cat,paid:String(x.paid),ded:x.dedPct==null?'unc':[0,50,100].includes(x.dedPct)?String(x.dedPct):'custom',pct:x.dedPct==null||[0,50,100].includes(x.dedPct)?'':String(x.dedPct),type:x.type==='unclassified'?'':x.type,taxKind:x.taxKind||'',taxYear:x.taxYear==null?'':String(x.taxYear),taxPeriod:x.taxPeriod||'',supplier:x.supplier||'',doc:x.doc||'',note:x.note||''});
 const ei=(l,k,t)=>`<label>${l}<input data-e="${k}" ${t?'maxlength="200"':'inputmode="decimal" placeholder="0"'} value="${esc(EF[k]==null?'':EF[k])}"></label>`;
 function ecard(x){const bd=dedBad(x),dl=x.dedPct==null?'Deductibilitate neconfirmată':bd?'Procent deductibil invalid ('+esc(String(x.dedPct))+'): exclus din totalurile deductibile':'Deductibil '+f1(x.dedPct)+'% = '+fm(dedAmt(x));
  return `<div class="cd"><div class="row" style="border:0;padding:0"><b>${dmy(x.date)} · ${esc(CATS[x.cat]||x.cat)}</b><b>${fm(x.paid)}</b></div>
- <p>${esc(TYPES[x.type]||x.type)} · ${dl}${x.supplier?'<br>'+esc(x.supplier)+(x.doc?' · '+esc(x.doc):''):x.doc?'<br>'+esc(x.doc):''} ${x.demo?'<span class="tg dm">DEMO</span>':''}${EIM.has(x.id)?'<span class="tg es">De verificat</span>':''}${expAmtBad(x)?'<span class="tg es">Exclusă din calcule</span>':''}${x.note?'<br>'+esc(x.note):''}</p>
+ <p>${esc(TYPES[x.type]||x.type)}${x.type==='tax'?' ('+({cas:'CAS',cass:'CASS',income:'impozit',vat:'TVA',other:'altă plată'}[x.taxKind]||'tip neales')+(x.taxPeriod?' '+x.taxPeriod:(x.taxYear?' '+x.taxYear:''))+')':''} · ${dl}${x.supplier?'<br>'+esc(x.supplier)+(x.doc?' · '+esc(x.doc):''):x.doc?'<br>'+esc(x.doc):''} ${x.demo?'<span class="tg dm">DEMO</span>':''}${EIM.has(x.id)?'<span class="tg es">De verificat</span>':''}${expAmtBad(x)?'<span class="tg es">Exclusă din calcule</span>':''}${x.note?'<br>'+esc(x.note):''}</p>
  <button data-a="eEdit" data-id="${esc(x.id)}">Editează</button><button class="d" data-a="eDel" data-id="${esc(x.id)}">Șterge</button></div>`}
 function expPg(){
  if(eFormOpen)return expForm();
@@ -438,12 +455,13 @@ function expForm(){const f=EF;return `<h2>${eEditId?'Editează cheltuiala':'Chel
  <label>Deductibilitate fiscală<select data-e="ded">${opt('unc',f.ded,'Neconfirmată')}${opt('0',f.ded,'0%')}${opt('50',f.ded,'50%')}${opt('100',f.ded,'100%')}${opt('custom',f.ded,'Procent personalizat')}</select></label>
  <div id="ecw">${ei('Procent deductibil (%)','pct')}</div>
  <label>Tip cheltuială<select data-e="type">${f.type===''?opt('','','— alege tipul —'):''}${opt('op',f.type,'Operațională (cost curent)')}${opt('asset',f.type,'Investiție / achiziție de activ')}${opt('tax',f.type,'Fiscală (plată de taxe)')}</select></label>
+ <div id="etx"><label>Tip plată fiscală<select data-e="taxKind">${opt('',f.taxKind,'— alege —')}${opt('cas',f.taxKind,'CAS')}${opt('cass',f.taxKind,'CASS')}${opt('income',f.taxKind,'Impozit pe venit')}${opt('vat',f.taxKind,'TVA')}${opt('other',f.taxKind,'Altă plată fiscală')}</select></label><div id="ety">${ei('Anul fiscal aferent (obligatoriu pentru CAS, CASS, impozit)','taxYear')}</div><div id="etp"><label>Perioada fiscală aferentă plății TVA (distinctă de data plății)<input type="month" data-e="taxPeriod" value="${esc(f.taxPeriod)}"></label></div></div>
  <p>Comisionul Bolt este deja scăzut din venit, iar rata creditului nu se înregistrează aici.</p>
  ${ei('Furnizor (opțional)','supplier',1)}${ei('Număr document (opțional)','doc',1)}${ei('Observații (opțional)','note',1)}
  <div class="cd" id="epv"></div><p id="ee" style="color:var(--r)"></p>
  <button class="p" data-a="eSave">Salvează cheltuiala</button><button data-a="eCancel">Anulează</button></div>`}
 function readEForm(){document.querySelectorAll('#ef [data-e]').forEach(el=>{EF[el.dataset.e]=el.value})}
-function toggleE(){const e=document.querySelector('#ef [data-e="ded"]');$('#ecw').style.display=e&&e.value==='custom'?'':'none'}
+function toggleE(){const e=document.querySelector('#ef [data-e="ded"]'),ty=document.querySelector('#ef [data-e="type"]');$('#ecw').style.display=e&&e.value==='custom'?'':'none';$('#etx').style.display=ty&&ty.value==='tax'?'':'none';const tk=document.querySelector('#ef [data-e="taxKind"]'),isV=tk&&tk.value==='vat';$('#ety').style.display=isV?'none':'';$('#etp').style.display=isV?'':'none'}
 function updatePreviewE(){readEForm();const v=num(EF.paid),p=isFinite(v)?v:0;let dl;
  if(EF.ded==='unc')dl='neconfirmată';else{const pc=EF.ded==='custom'?num(EF.pct):+EF.ded;dl=isFinite(pc)?fm(Math.round(p*pc)/100)+' ('+f1(pc)+'%)':'—'}
  $('#epv').innerHTML=`<div class="row"><span>Ieșire efectivă de bani</span><b>${fm(p)}</b></div><div class="row"><span>Sumă deductibilă</span><b>${dl}</b></div><p>Procentul este introdus de tine și este ilustrativ, nu o recomandare fiscală. Deductibilitatea nu reduce suma plătită.</p>`}
@@ -454,7 +472,11 @@ function parseExp(f,id,demo){const E=[];
  const paid=P('paid','Suma plătită');let dp=null;
  if(f.ded==='unc')dp=null;else if(['0','50','100'].includes(f.ded))dp=+f.ded;else if(f.ded==='custom')dp=P('pct','Procent deductibil');else E.push('Deductibilitatea este invalidă');
  if(!['op','asset','tax'].includes(f.type))E.push('Tipul cheltuielii: alege operațională, investiție sau fiscală');
- const obj={id,date:f.date,cat:f.cat,paid,ded:dp==null?0:Math.round(paid*dp)/100,dedPct:dp,supplier:String(f.supplier||'').trim(),doc:String(f.doc||'').trim(),note:String(f.note||'').trim(),type:f.type,demo:!!demo};
+ let tk=null,ty=null,tp=null;
+ if(f.type==='tax'){tk=f.taxKind;if(!['cas','cass','income','vat','other'].includes(tk)){E.push('Tip plată fiscală: alege CAS, CASS, impozit, TVA sau altă plată');tk=null}
+  if(tk==='vat'){const pr=String(f.taxPeriod==null?'':f.taxPeriod).trim();if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(pr)||pr<'2000-01'||pr>today().slice(0,7))E.push('Perioada fiscală aferentă TVA: lună validă (AAAA-LL), nu în viitor');else{tp=pr;ty=+pr.slice(0,4)}}
+  else{const yr=String(f.taxYear==null?'':f.taxYear).trim();if(yr!==''){const n=num(yr);if(!Number.isInteger(n)||n<2000||n>2100)E.push('Anul fiscal aferent: între 2000 și 2100');else ty=n}else if(['cas','cass','income'].includes(tk))E.push('Anul fiscal aferent: completează pentru CAS, CASS și impozit')}}
+ const obj={id,date:f.date,cat:f.cat,paid,ded:dp==null?0:Math.round(paid*dp)/100,dedPct:dp,supplier:String(f.supplier||'').trim(),doc:String(f.doc||'').trim(),note:String(f.note||'').trim(),type:f.type,taxKind:tk,taxYear:ty,taxPeriod:tp,demo:!!demo};
  if(!E.length)E.push(...expRules(obj));
  return{E,obj}}
 const eSig=x=>[x.date,x.cat,x.paid,x.type,String(x.supplier||'').toLowerCase(),String(x.doc||'').toLowerCase()].join('|');
@@ -471,17 +493,287 @@ function expAct(a,id){
  else if(a==='eDel')delExp(id);
  else if(a==='eSave')submitExp()}
 
+/* ---- Fiscalitate PFA ---- */
+const r2=v=>Math.round(v*100)/100;
+const ENUM={'fiscal.vat.normal':['unknown','yes','no'],'fiscal.vat.intra':['unknown','yes','no'],'fiscal.plan.Y.casBase':['min','24'],'fiscal.plan.Y.cassExc':['unknown','yes','no'],'fiscal.plan.Y.revMode':['app','acc'],'fiscal.plan.Y.accBasis':['unknown','net','gross'],'fiscal.plan.Y.accCommDed':['unknown','yes','no'],'s.regime':['real','norma']};
+const NUL=new Set(['fiscal.years.Y.vatRate','fiscal.years.Y.vatThreshold','fiscal.plan.Y.accRev','fiscal.plan.Y.accComm','fiscal.plan.Y.cash','fiscal.plan.Y.fcMonthly']),SGN=new Set(['fiscal.plan.Y.fcMonthly']);
+Object.assign(LIM,{'fiscal.years.Y.minWage':[0,1e6],'fiscal.years.Y.casRate':[0,100],'fiscal.years.Y.casM1':[0,1000],'fiscal.years.Y.casM2':[0,1000],'fiscal.years.Y.cassRate':[0,100],'fiscal.years.Y.cassMin':[0,1000],'fiscal.years.Y.cassMax':[0,1000],'fiscal.years.Y.taxRate':[0,100],'fiscal.years.Y.vatRate':[0,100],'fiscal.years.Y.vatThreshold':[0,1e9],'fiscal.plan.Y.accRev':[0,1e9],'fiscal.plan.Y.accComm':[0,1e9],'fiscal.plan.Y.cash':[0,1e9],'fiscal.plan.Y.fcMonthly':[-1e9,1e9]});
+function numS(x){x=String(x).trim();if(x==='')return 0;if(x.includes(',')&&x.includes('.'))return NaN;x=x.replace(',','.');return /^-?\d+(\.\d+)?$/.test(x)?Number(x):NaN}
+const yearsOf=()=>Object.keys(S.fiscal.years).map(Number).sort((a,b)=>a-b);
+const planOf=y=>Object.assign(DEFPL(),S.fiscal.plan[y]||{});
+function ensurePlan(y){if(!S.fiscal.plan[y])S.fiscal.plan[y]=DEFPL()}
+function paramsIssues(P){const I=[],fin=v=>typeof v==='number'&&isFinite(v);if(!P)return['An fiscal inexistent.'];
+ if(!(P.minWage>0))I.push('Salariul minim este 0 sau lipsește.');
+ if(!(P.casM1>0))I.push('Pragul CAS 1 trebuie să fie peste 0.');
+ if(!(P.casM2>=P.casM1))I.push('Pragul CAS 2 trebuie să fie cel puțin egal cu pragul CAS 1.');
+ if(!(P.cassMin>0))I.push('Minimul CASS (în salarii) trebuie să fie peste 0.');
+ if(!(P.cassMax>=P.cassMin))I.push('Maximul CASS trebuie să fie cel puțin egal cu minimul.');
+ for(const [k,l] of [['casRate','Cota CAS'],['cassRate','Cota CASS'],['taxRate','Cota de impozit']])if(!(fin(P[k])&&P[k]>=0&&P[k]<=100))I.push(l+' trebuie să fie între 0 și 100.');
+ if(P.vatRate!=null&&!(fin(P.vatRate)&&P.vatRate>=0&&P.vatRate<=100))I.push('Cota TVA implicită trebuie să fie între 0 și 100.');
+ return I}
+const paramsOk=P=>!!P&&paramsIssues(P).length===0;
+function verifyBlock(Y){const I=paramsIssues(Y);if(String(Y.src||'').trim().length<3)I.push('Sursa lipsește (minimum 3 caractere).');
+ if(!(Y.date&&D(Y.date)))I.push('Data verificării lipsește sau este invalidă (AAAA-LL-ZZ).');else if(Y.date>today())I.push('Data verificării nu poate fi în viitor.');
+ return I.length?'Nu se poate marca „verificat”: '+I.join(' '):''}
+const blockCard=P=>`<div class="cd" style="border-color:var(--r)"><b>Parametri incompleți sau incoerenți</b><p>Rezultatele fiscale sunt blocate până corectezi parametrii în fila „Parametri”:</p>${paramsIssues(P).map(x=>'<p>• '+esc(x)+'</p>').join('')}</div>`;
+const monthsEl=y=>{const cy=new Date().getFullYear();return y<cy?12:y>cy?0:new Date().getMonth()+1};
+function fiscalRows(f){return [...f.vatRecs,...Object.values(f.plan).flatMap(p=>[...p.adj,...p.amort])]}
+function checkFiscal(f,current){
+ const requireKeys=(x,keys)=>{if(!x||typeof x!=='object'||Array.isArray(x)||keys.some(k=>!Object.prototype.hasOwnProperty.call(x,k)))throw Error('Fiscal incomplet')};
+ const flag=v=>['yes','no','unknown'].includes(v);
+ requireKeys(f,['years','plan','vat','vatRecs']);requireKeys(f.vat,['normal','intra']);
+ if(!flag(f.vat.normal)||!flag(f.vat.intra)||!Array.isArray(f.vatRecs))throw Error();
+ requireKeys(f.years,[]);requireKeys(f.plan,[]);
+ if(!Object.keys(f.years).length)throw Error();
+ for(const y of Object.values(f.years)){requireKeys(y,Object.keys(FPD(0,'')));if(typeof y.ok!=='boolean'||typeof y.src!=='string'||typeof y.date!=='string')throw Error()}
+ for(const [year,p] of Object.entries(f.plan)){
+  requireKeys(p,Object.keys(DEFPL()));
+  if(!f.years[year]||!Array.isArray(p.adj)||!Array.isArray(p.amort))throw Error();
+  for(const [k,v] of Object.entries(DEFPL())){
+   const opts=ENUM['fiscal.plan.Y.'+k];
+   if(opts&&!opts.includes(p[k])||typeof v==='boolean'&&typeof p[k]!=='boolean')throw Error()
+  }
+  for(const x of p.adj)requireKeys(x,['id','desc','amount','doc']);
+  for(const x of p.amort){requireKeys(x,['id','desc','amount','confirmed']);if(typeof x.confirmed!=='boolean')throw Error()}
+ }
+ for(const x of f.vatRecs){requireKeys(x,['id','month','supplier','country','base','rate','recov','note']);if(current&&!('fiscDed' in x)||!flag(x.recov)||('fiscDed' in x&&!flag(x.fiscDed)))throw Error()}
+}
+function prepFisc(f,E){
+ if(f==null)return DEFFISC();
+ const d={vat:{normal:'unknown',intra:'unknown'},years:{},plan:{},vatRecs:[]},bad=m=>{if(E.length<8)E.push(m)};
+ if(typeof f!=='object'||Array.isArray(f)){bad('Fiscal: structură invalidă');return DEFFISC()}
+ const nn=(v,l,mx,nul,sg)=>{if(v==null&&nul)return null;if(typeof v!=='number'||!isFinite(v)||v<(sg?-mx:0)||v>mx){bad(l+' invalid');return nul?null:0}return v};
+ const st=(v,l,mx)=>v==null?'':(typeof v==='string'&&v.length<=mx?v:(bad(l+' invalid'),''));
+ const en=(v,a,dv)=>a.includes(v)?v:dv;
+ const V=f.vat&&typeof f.vat==='object'?f.vat:{};d.vat={normal:en(V.normal,['unknown','yes','no'],'unknown'),intra:en(V.intra,['unknown','yes','no'],'unknown')};
+ const Y=f.years;if(!Y||typeof Y!=='object'||Array.isArray(Y)){bad('Fiscal: ani lipsă sau invalizi');return DEFFISC()}
+ for(const k of Object.keys(Y)){const p=Y[k],L='Fiscal '+k+': ';
+  if(!/^20\d\d$/.test(k)||!p||typeof p!=='object'||Array.isArray(p)){bad(L+'an sau parametri invalizi');continue}
+  d.years[k]={minWage:nn(p.minWage,L+'salariu minim',1e6),casRate:nn(p.casRate,L+'CAS',100),casM1:nn(p.casM1,L+'prag CAS 1',1000),casM2:nn(p.casM2,L+'prag CAS 2',1000),cassRate:nn(p.cassRate,L+'CASS',100),cassMin:nn(p.cassMin,L+'CASS minim',1000),cassMax:nn(p.cassMax,L+'CASS maxim',1000),taxRate:nn(p.taxRate,L+'impozit',100),vatRate:nn(p.vatRate,L+'cotă TVA',100,1),vatThreshold:nn(p.vatThreshold,L+'prag TVA',1e9,1),ok:k!=='2027'&&p.ok===true,src:st(p.src,L+'sursă',200),date:p.date==null||p.date===''?'':(D(p.date)?p.date:(bad(L+'dată invalidă'),''))};if(d.years[k].ok&&verifyBlock(d.years[k]))d.years[k].ok=false}
+ const P=f.plan&&typeof f.plan==='object'&&!Array.isArray(f.plan)?f.plan:{};
+ for(const k of Object.keys(P)){const q=P[k],L='Fiscal plan '+k+': ';if(!/^20\d\d$/.test(k)||!q||typeof q!=='object'||Array.isArray(q)){bad(L+'invalid');continue}
+  const pl=DEFPL();Object.assign(pl,{casVol:q.casVol===true,casVolDed:q.casVolDed===true,casBase:en(q.casBase,['min','24'],'min'),cassExc:en(q.cassExc,['unknown','yes','no'],'unknown'),revMode:en(q.revMode,['app','acc'],'app'),accBasis:en(q.accBasis,['unknown','net','gross'],'net'),accRev:nn(q.accRev,L+'venit contabil',1e9,1),accComm:nn(q.accComm,L+'comision efectiv',1e9,1),accCommDed:en(q.accCommDed,['unknown','yes','no'],'unknown'),cash:nn(q.cash,L+'încasări',1e9,1),fcMonthly:nn(q.fcMonthly,L+'estimare lunară',1e9,1,1),lossCarry:q.lossCarry===true,otherInc:q.otherInc===true});
+  const lst=(a,l,fn)=>{if(a==null)return[];if(!Array.isArray(a)||a.length>1000){bad(L+l+' invalid');return[]}return a.map((x,i)=>x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.id==='string'&&x.id&&x.id.length<=40?fn(x,L+l+' '+(i+1)+': '):(bad(L+l+' '+(i+1)+' invalidă'),null)).filter(Boolean)};
+  pl.adj=lst(q.adj,'ajustare',(x,l)=>({id:x.id,desc:st(x.desc,l+'descriere',200),amount:nn(x.amount,l+'sumă',1e9,0,1),doc:st(x.doc,l+'document',200)}));
+  pl.amort=lst(q.amort,'amortizare',(x,l)=>({id:x.id,desc:st(x.desc,l+'descriere',200),amount:nn(x.amount,l+'sumă',1e9),confirmed:x.confirmed===true}));
+  d.plan[k]=pl}
+ if(f.vatRecs!=null){if(!Array.isArray(f.vatRecs)||f.vatRecs.length>5000)bad('Fiscal: evidență TVA invalidă');else f.vatRecs.forEach((x,i)=>{const L='TVA '+(i+1)+': ';if(!x||typeof x!=='object'||typeof x.id!=='string'||!x.id||x.id.length>40){bad(L+'invalid');return}
+   d.vatRecs.push({id:x.id,month:typeof x.month==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.month)?x.month:(bad(L+'lună invalidă'),'2000-01'),supplier:st(x.supplier,L+'furnizor',200),country:st(x.country,L+'țară',100),base:nn(x.base,L+'bază',1e12),rate:nn(x.rate,L+'cotă',1e6,1),recov:en(x.recov,['unknown','yes','no'],'unknown'),fiscDed:x.recov==='no'?en(x.fiscDed,['unknown','yes','no'],'unknown'):'unknown',note:st(x.note,L+'observații',500)})})}
+ return d}
+/* ---- formule ---- */
+function calcFiscal(N,P,pl){
+ const W=P.minWage,T1=r2(P.casM1*W),T2=r2(P.casM2*W),cassMinInc=r2(P.cassMin*W),cassMaxInc=r2(P.cassMax*W),o={N,T1,T2,cassMinInc,cassMaxInc};
+ let base=0,mand=false;
+ if(N>=T1){mand=true;base=N>=T2?T2:(pl.casBase==='24'?T2:T1)}else if(pl.casVol)base=pl.casBase==='24'?T2:T1;
+ o.casBase=base;o.casMand=mand;o.casVolApplied=!mand&&base>0;o.cas=r2(P.casRate/100*base);
+ o.casDed=mand||(o.casVolApplied&&pl.casVolDed)?o.cas:0;
+ let comp=0,top=0;o.cassUncertain=false;
+ if(N>0){comp=r2(P.cassRate/100*Math.min(N,cassMaxInc));
+  if(N<cassMinInc&&pl.cassExc!=='yes'){top=r2(Math.max(0,r2(P.cassRate/100*cassMinInc)-comp));o.cassUncertain=pl.cassExc==='unknown'}}
+ o.cassComputed=comp;o.cassTopUp=top;o.cass=r2(comp+top);o.cassDed=comp;
+ o.taxBase=Math.max(0,r2(N-o.casDed-o.cassDed));o.tax=r2(P.taxRate/100*o.taxBase);o.total=r2(o.cas+o.cass+o.tax);return o}
+function fiscData(y){const P=S.fiscal.years[y],pl=planOf(y),bs=badShiftSet(),inY=x=>!x.demo&&+x.date.slice(0,4)===y;
+ const AS=S.shifts.filter(inY),Sh=AS.filter(x=>!bs.has(x.id)),AE=S.exp.filter(inY),E=AE.filter(x=>!expAmtBad(x));
+ const op=E.filter(x=>x.type==='op'),opRev=sum(Sh,netOf),opc=sum(op,x=>x.paid);
+ const acc=pl.revMode==='acc',useAcc=acc&&pl.accRev!=null,gross=useAcc&&pl.accBasis==='gross',fiscRev=useAcc?pl.accRev:opRev;
+ const commDeduct=gross&&pl.accCommDed==='yes'&&pl.accComm!=null?pl.accComm:0;
+ const dedOp=op.filter(x=>x.dedPct!=null&&!dedBad(x)),unk=op.filter(x=>x.dedPct==null),assets=E.filter(x=>x.type==='asset'),uncl=E.filter(x=>x.type==='unclassified');
+ const am=pl.amort.filter(a=>a.confirmed&&a.amount>=0),amU=pl.amort.filter(a=>!a.confirmed),aj=pl.adj.filter(a=>String(a.desc).trim()&&String(a.doc).trim()&&isFinite(a.amount));
+ const nr=S.fiscal.vat.intra==='yes'?vatYear(y).months.flatMap(m=>m.g).filter(x=>x.recov==='no'):[];
+ const vatDed=r2(sum(nr.filter(x=>x.fiscDed==='yes'),x=>vatEst(x,P))),vatPending=nr.some(x=>!['yes','no'].includes(x.fiscDed));
+ const ded=sum(dedOp,dedAmt),amort=sum(am,a=>a.amount),adj=sum(aj,a=>a.amount),N=r2(fiscRev-commDeduct-vatDed-ded-amort+adj);
+ const Pm=S.exp.filter(x=>!x.demo&&!expAmtBad(x)&&x.type==='tax'),kd=k=>sum(Pm.filter(x=>x.taxKind===k&&x.taxYear===y),x=>x.paid);
+ const unal=Pm.filter(x=>!x.taxKind||(['cas','cass','income'].includes(x.taxKind)&&x.taxYear==null));
+ return{y,P,pl,vatDed,vatPending,opRev,opc,opProfit:r2(opRev-opc),useAcc,accMissing:acc&&!useAcc,gross,commDeduct,commMissing:gross&&pl.accComm==null,commUnk:gross&&pl.accComm!=null&&pl.accCommDed==='unknown',commIgnored:pl.accBasis!=='unknown'&&!gross&&pl.accComm!=null&&pl.accComm>0,fiscRev,ded,unkAmt:sum(unk,x=>x.paid),nUnk:unk.length,nBadD:op.filter(dedBad).length,assetsAmt:sum(assets,x=>x.paid),nAssets:assets.length,nUncl:uncl.length,unclAmt:sum(uncl,x=>x.paid),
+  amort,amU:sum(amU,a=>a.amount),nAmU:amU.length,adj,ajBad:pl.adj.length-aj.length,N,paidCas:kd('cas'),paidCass:kd('cass'),paidInc:kd('income'),unalAmt:sum(unal,x=>x.paid),nUnal:unal.length,nBadSh:AS.length-Sh.length,nBadE:AE.length-E.length}}
+function fiscSum(D){const R=calcFiscal(D.N,D.P,D.pl),k=(ob,pd)=>{const rem=r2(ob-pd);return{ob,pd,rem,due:Math.max(0,rem),over:Math.max(0,-rem)}};
+ R.kc=k(R.cas,D.paidCas);R.kcs=k(R.cass,D.paidCass);R.kt=k(R.tax,D.paidInc);
+ R.paid=r2(D.paidCas+D.paidCass+D.paidInc);R.due=r2(R.kc.due+R.kcs.due+R.kt.due);R.over=r2(R.kc.over+R.kcs.over+R.kt.over);
+ R.rem=R.due;R.reserve=R.due;R.after=r2(D.opProfit-R.total);return R}
+function fiscFlags(D,R){const F=[],pl=D.pl;
+ if(pl.accBasis==='unknown'&&pl.accRev!=null)F.push('Calcul incomplet. Confirmă în Reconciliere dacă venitul contabil este brut sau după comision.');
+ if(D.vatPending)F.push('Confirmă cu contabilul deductibilitatea TVA nerecuperabile. Sumele neconfirmate nu se deduc.');
+ if(!D.P.ok)F.push('Parametrii fiscali '+D.y+' sunt provizorii sau neverificați.');
+ if(S.s.regime!=='real')F.push('Regim „normă de venit”: calculul din această versiune este valabil doar pentru sistemul real.');
+ if(R.cassUncertain)F.push('Excepția de la minimul CASS este necunoscută: s-a aplicat minimul (estimare conservatoare, nu calcul definitiv).');
+ else if(pl.cassExc==='yes'&&D.N>0&&D.N<R.cassMinInc)F.push('Excepția de la minimul CASS este marcată confirmată de tine: minimul nu s-a aplicat. Verifică documentele; rezultatul nu este definitiv.');
+ if(R.casVolApplied)F.push('CAS voluntar inclus în calcul'+(pl.casVolDed?' și tratat ca deductibil':'')+': opțional, necesită confirmare contabilă; rezultatul nu este definitiv.');
+ if(pl.lossCarry)F.push('Pierderi reportate: necesită ajustare contabilă; nu sunt incluse în calcul.');
+ if(pl.otherInc)F.push('Alte venituri relevante: necesită ajustare contabilă; nu sunt incluse în calcul.');
+ if(D.accMissing)F.push('Evidența contabilă este selectată, dar venitul nu a fost introdus: se folosește temporar venitul din aplicație (rezultat incomplet).');
+ if(D.commMissing)F.push('Venit brut contabil fără comision efectiv: introdu comisionul pentru ca deducerea lui să poată fi luată în calcul.');
+ if(D.commUnk)F.push('Deductibilitatea comisionului efectiv nu este confirmată: comisionul nu se scade.');
+ if(D.nUnk)F.push(D.nUnk+' cheltuieli operaționale cu deductibilitate necunoscută ('+fm(D.unkAmt)+') nu sunt deduse din venitul fiscal.');
+ if(D.nAssets&&D.amort===0)F.push(D.nAssets+' investiții ('+fm(D.assetsAmt)+') nu sunt deduse; se iau în calcul doar prin amortizare fiscală confirmată.');
+ if(D.nAmU)F.push(D.nAmU+' amortizări neconfirmate ('+fm(D.amU)+') nu sunt luate în calcul.');
+ if(D.ajBad)F.push(D.ajBad+' ajustări fără descriere sau document nu sunt luate în calcul.');
+ if(D.nUncl)F.push(D.nUncl+' cheltuieli neclasificate ('+fm(D.unclAmt)+') sunt excluse; clasifică-le.');
+ if(D.nBadD)F.push(D.nBadD+' cheltuieli cu procent deductibil invalid sunt excluse din deduceri.');
+ if(D.nBadSh||D.nBadE)F.push((D.nBadSh+D.nBadE)+' înregistrări invalide sunt excluse din calcule.');
+ if(D.nUnal)F.push(D.nUnal+' plăți fiscale ('+fm(D.unalAmt)+') fără tip sau an fiscal atribuit nu scad din obligații.');
+ return F}
+function casWarn(N,T1,T2,m1,m2){const o=[];if(N>0)for(const [t,nm] of [[T1,m1],[T2,m2]]){if(!(t>0))continue;const p=N/t,l=p>=1?100:p>=.9?90:p>=.8?80:0;if(l)o.push([l,'Prag CAS '+nm+' salarii ('+fm(t)+'): '+(l===100?'atins sau depășit':'la '+l+'% sau mai mult')+' (venit net fiscal '+fm(N)+' = '+f1(p*100)+'%)'])}return o}
+/* ---- TVA intracomunitar ---- */
+const vatRate=(r,P)=>r.rate!=null?r.rate:(P&&P.vatRate!=null?P.vatRate:null);
+const vatBad=(r,P)=>{const rt=vatRate(r,P);return !(r.base>0&&r.base<=1e7&&DEC(r.base))||rt==null||!(rt>=0&&rt<=100&&DEC(rt))||r.month>today().slice(0,7)||r.month<'2000-01'||!String(r.supplier).trim()||!String(r.country).trim()};
+const vatEst=(r,P)=>r2(r.base*vatRate(r,P)/100);
+const vatPays=()=>S.exp.filter(x=>!x.demo&&!expAmtBad(x)&&x.type==='tax'&&x.taxKind==='vat');
+const vatPaidList=y=>vatPays().filter(x=>x.taxPeriod&&x.taxPeriod.startsWith(y+'-'));
+function vatYear(y){const P=S.fiscal.years[y],V=S.fiscal.vat,recs=S.fiscal.vatRecs.filter(r=>r.month.startsWith(y+'-')),good=recs.filter(r=>!vatBad(r,P)),pays=vatPays(),byP=pays.filter(x=>x.taxPeriod&&x.taxPeriod.startsWith(y+'-'));
+ const months=[];for(let m=1;m<=12;m++){const mm=y+'-'+String(m).padStart(2,'0'),a=recs.filter(r=>r.month===mm),g=a.filter(r=>!vatBad(r,P)),pp=byP.filter(x=>x.taxPeriod===mm);if(!a.length&&!pp.length)continue;
+  const est=r2(sum(g,r=>vatEst(r,P))),paid=r2(sum(pp,x=>x.paid));
+  months.push({mm,a,g,pp,base:sum(g,r=>r.base),est,paid,rem:Math.max(0,r2(est-paid)),over:Math.max(0,r2(paid-est)),nonrec:V.intra==='yes'?r2(sum(g.filter(r=>r.recov==='no'),r=>vatEst(r,P))):0})}
+ const T=k=>r2(sum(months,m=>m[k])),ur=V.intra==='yes'?good.filter(r=>r.recov==='unknown'):[];
+ return{y,P,status:V.intra,months,recs,nBad:recs.length-good.length,base:T('base'),est:T('est'),paid:T('paid'),rem:T('rem'),over:T('over'),nonrec:T('nonrec'),unkRecov:r2(sum(ur,r=>vatEst(r,P))),nUnkRecov:ur.length,
+  nUnal:pays.filter(x=>!x.taxPeriod).length,unalAmt:r2(sum(pays.filter(x=>!x.taxPeriod),x=>x.paid)),otherPeriods:r2(sum(pays.filter(x=>x.taxPeriod&&!x.taxPeriod.startsWith(y+'-')&&x.date.startsWith(y+'-')),x=>x.paid))}}
+/* ---- liste editabile (ajustări, amortizări, TVA) ---- */
+const XL={adj:{t:'Ajustare fiscală documentată',f:[['desc','Descriere','t'],['amount','Sumă (RON; + crește venitul, − îl scade)','s'],['doc','Document / justificare','t']]},
+ amort:{t:'Amortizare fiscală',f:[['desc','Descriere activ','t'],['amount','Amortizare pentru anul selectat (RON)','n'],['confirmed','Confirmată de contabil','b']]},
+ vat:{t:'Factură comision Bolt',f:[['month','Luna','m'],['supplier','Furnizor','t'],['country','Țara','t'],['base','Bază (RON)','n'],['rate','Cotă TVA (%); gol = cota implicită a anului','n'],['recov','TVA recuperabilă? (pentru profitul disponibil)','r'],['fiscDed','TVA nerecuperabilă deductibilă fiscal? Alege Da numai după consultarea contabilului și numai dacă suma nu este deja dedusă în comision, cheltuieli sau ajustări.','r'],['note','Observații','t']]}};
+function xRef(list,y){return list==='vat'?S.fiscal.vatRecs:(ensurePlan(y),S.fiscal.plan[y][list])}
+function readXForm(){const F={};document.querySelectorAll('#xf [data-x]').forEach(el=>{F[el.dataset.x]=el.value});if(XF)XF.F=F}
+function parseX(list,f,y){const E=[],P=S.fiscal.years[y],txt=(k,l,mx,req)=>{const v=String(f[k]==null?'':f[k]).trim();if(req&&!v)E.push(l+': completează câmpul');if(v.length>mx)E.push(l+': maximum '+mx+' de caractere');return v};
+ const nm=(k,l,mx,sg,pos,opt)=>{const raw=String(f[k]==null?'':f[k]).trim();if(raw===''){if(!opt)E.push(l+': completează câmpul');return null}const v=(sg?numS:num)(raw);if(!isFinite(v)){E.push(l+': format invalid');return null}if(Math.abs(v)>mx||(pos?v<=0:(!sg&&v<0))||!DEC(v)){E.push(l+': valoare invalidă (maximum '+mx+', 2 zecimale'+(pos?', peste 0':'')+')');return null}return v};
+ let o={};
+ if(list==='adj')o={desc:txt('desc','Descriere',120,1),amount:nm('amount','Sumă',1e9,1),doc:txt('doc','Document',120,1)};
+ else if(list==='amort')o={desc:txt('desc','Descriere',120,1),amount:nm('amount','Amortizare',1e9),confirmed:f.confirmed==='yes'};
+ else{const m=String(f.month||'');if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||m<'2000-01'||m>today().slice(0,7))E.push('Luna: invalidă sau în viitor');
+  const rate=nm('rate','Cotă TVA',100,0,0,1),py=S.fiscal.years[+m.slice(0,4)];if(rate==null&&!(py&&py.vatRate!=null))E.push('Cota TVA: completează sau setează cota implicită a anului');
+  o={month:m,supplier:txt('supplier','Furnizor',100,1),country:txt('country','Țara',60,1),base:nm('base','Bază',1e7,0,1),rate,recov:['unknown','yes','no'].includes(f.recov)?f.recov:'unknown',fiscDed:f.recov==='no'&&['yes','no'].includes(f.fiscDed)?f.fiscDed:'unknown',note:txt('note','Observații',200)}}
+ return{E,obj:o}}
+function xForm(){const L=XL[XF.list],F=XF.F;return `<div class="cd" id="xf"><b>${XF.id?'Editează':'Adaugă'}: ${L.t}</b>${L.f.map(([k,l,ty])=>ty==='b'?`<label>${l}<select data-x="${k}">${opt('no',F[k],'Nu')}${opt('yes',F[k],'Da')}</select></label>`:ty==='r'?`<label>${l}<select data-x="${k}">${opt('unknown',F[k]||'unknown','Necunoscut')}${opt('yes',F[k],'Da')}${opt('no',F[k],'Nu')}</select></label>`:`<label>${l}<input data-x="${k}" ${ty==='m'?'type="month"':ty==='t'?'maxlength="200"':'inputmode="'+(ty==='s'?'text':'decimal')+'" placeholder="0"'} value="${esc(F[k]==null?'':F[k])}"></label>`).join('')}
+ <p id="xe" style="color:var(--r)"></p><button class="p" data-a="xSave">Salvează</button><button data-a="xCancel">Anulează</button></div>`}
+function xAct(a,id,list){
+ if(a==='xNew'){XF={list,id:null,F:list==='vat'?{month:today().slice(0,7),recov:'unknown'}:list==='amort'?{confirmed:'no'}:{}};render()}
+ else if(a==='xEdit'){const y=xy,it=(list==='vat'?S.fiscal.vatRecs:planOf(y)[list]).find(z=>z.id===id);if(!it)return;const F={};for(const k of Object.keys(it))F[k]=it[k]==null?'':typeof it[k]==='boolean'?(it[k]?'yes':'no'):String(it[k]);XF={list,id,F};render()}
+ else if(a==='xCancel'){XF=null;render()}
+ else if(a==='xDel'){const it=(list==='vat'?S.fiscal.vatRecs:planOf(xy)[list]).find(z=>z.id===id);if(!it)return;
+  ask('Ștergi înregistrarea „'+esc(it.desc||it.supplier||'')+'”? Acțiunea nu poate fi anulată.',async()=>{const y=xy;const ok=await runUI(()=>{const A=xRef(list,y),i=A.findIndex(z=>z.id===id);if(i<0)return;A.splice(i,1)},'Ștergerea NU a fost salvată.');if(ok){msg={t:'Înregistrarea a fost ștearsă și verificată în stocare.',c:''};render()}})}
+ else if(a==='xSave'){if(busy||!XF)return;readXForm();const y=xy,list2=XF.list,id=XF.id,r=parseX(list2,XF.F,y);
+  if(list2==='vat'&&XF.F.fiscDed==='yes'&&XF.F.recov!=='no')r.E.push('Confirmă mai întâi că TVA este nerecuperabilă.');
+  if(r.E.length){$('#xe').innerHTML=r.E.slice(0,6).map(esc).join('<br>');return}
+  const obj=Object.assign({id:id||genId()},r.obj),dup=list2==='vat'&&S.fiscal.vatRecs.some(z=>z.id!==obj.id&&z.month===obj.month&&z.supplier.toLowerCase()===obj.supplier.toLowerCase()&&z.base===obj.base&&z.rate===obj.rate);
+  const go=async()=>{const ok=await runUI(()=>{if(!id&&fiscalRows(S.fiscal).some(x=>x.id.trim()===obj.id.trim()))return'Identificator fiscal duplicat.';const A=xRef(list2,y),i=A.findIndex(z=>z.id===obj.id);if(id&&i<0)return'Înregistrarea nu mai există.';if(i>=0)A[i]=obj;else A.push(obj)},'Înregistrarea NU a fost salvată.');if(ok){XF=null;msg={t:'Salvat și verificat în stocare.',c:''};render()}};
+  if(dup)ask('Există deja o factură identică (aceeași lună, furnizor și valori). Salvezi totuși?',go);else go()}}
+function fiscAct(a){
+ if(a==='fvSimFill'){const P=S.fiscal.years[xy];if(paramsOk(P)){const T1=r2(P.casM1*P.minWage),T2=r2(P.casM2*P.minWage);SIM=[String(r2(T1-1)),String(T1),String(r2(T2-1)),String(T2)]}render();return}
+ if(a==='fvAddYear'){const v=String(($('#nyear')||{}).value||'').trim();if(!/^20\d\d$/.test(v)||S.fiscal.years[v]){ask('Introdu un an valid (2000–2099) care nu există deja.',()=>{});return}
+  runUI(()=>{const ys=yearsOf(),src=ys.length?S.fiscal.years[ys[ys.length-1]]:FPD(0,'');S.fiscal.years[v]=Object.assign({},src,{minWage:0,ok:false,date:'',src:'Copiat din '+(ys.length?ys[ys.length-1]:'implicit')+'; completează salariul minim și verifică'})},'Anul NU a fost adăugat.').then(ok=>{if(ok)xy=+v;render()});return}
+ fv={fvDash:'dash',fvParam:'param',fvRecon:'recon',fvFc:'fc',fvVat:'vat'}[a]||fv;msg=null;XF=null;render()}
+/* ---- pagini fiscale ---- */
+const rw=(l,v)=>`<div class="row"><span>${l}</span><b>${v}</b></div>`;
+const inpN=(l,p,v,sg)=>`<label>${l}<input data-p="${p}" data-n inputmode="${sg?'text':'decimal'}" placeholder="—" value="${v==null?'':esc(String(v))}"></label>`;
+function fDash(D){const P=D.P;if(!paramsOk(P))return blockCard(P);
+ const R=fiscSum(D),F=fiscFlags(D,R),V=S.fiscal.vat,VY=vatYear(D.y),Fv=[];
+ if(V.intra==='unknown')Fv.push('Statut TVA intracomunitar necunoscut: TVA nerecuperabilă nu este inclusă în profitul disponibil (fără presupuneri).');
+ else if(V.intra==='yes'){if(VY.nUnkRecov)Fv.push(VY.nUnkRecov+' facturi cu TVA de recuperabilitate necunoscută ('+fm(VY.unkRecov)+') nu sunt incluse în profitul disponibil.');if(VY.nBad)Fv.push(VY.nBad+' facturi TVA invalide sunt excluse.')}
+ const inc=F.length>0,incA=inc||Fv.length>0,te=inc?'Estimat · incomplet':'Estimat',ta=incA?'Estimat · incomplet':'Estimat',m=monthsEl(D.y);
+ const nonrec=V.intra==='yes'?VY.nonrec:0,avail=r2(D.opProfit-R.total-nonrec),avg=m>0?(D.opProfit-R.total)/m:null,prog=S.s.mT>0&&avg!=null?avg/S.s.mT:null,W=casWarn(D.N,R.T1,R.T2,P.casM1,P.casM2);
+ const unc=R.casVolApplied||D.pl.lossCarry||D.pl.otherInc||R.cassUncertain||(D.pl.cassExc==='yes'&&D.N>0&&D.N<R.cassMinInc);
+ return `<div class="grid">${kpi('Venit net fiscal acumulat',fm(D.N),inc?'Incomplet':'Realizat',inc?'es':'re')}${kpi('CAS estimat',fm(R.cas),te,'es')}${kpi('CASS estimat',fm(R.cass),te,'es')}${kpi('Impozit estimat',fm(R.tax),te,'es')}
+ ${kpi('Total obligații fiscale',fm(R.total),te,'es')}${kpi('Taxe achitate (CAS, CASS, impozit)',fm(R.paid),D.nUnal?'Incomplet':'Realizat',D.nUnal?'es':'re')}${kpi('Obligații rămase',fm(R.due),te,'es')}${kpi('Supraplăți (nu se compensează)',fm(R.over),D.nUnal?'Incomplet':'Realizat',D.nUnal?'es':'re')}
+ ${kpi('Rezervă fiscală necesară',fm(R.reserve),te,'es')}${kpi('Profit operațional după obligațiile estimate',fm(R.after),te,'es')}${kpi('Profit disponibil estimat',fm(avail),ta,'es')}${kpi('Progres față de ținta lunară',prog==null?'—':f1(prog*100)+' %',m>0?te:'Fără date','es')}</div>
+ <p style="margin-top:8px">Obligațiile rămase și supraplățile se calculează separat pentru CAS, CASS și impozit; supraplata unui tip nu se compensează automat cu restanța altuia. Rezerva fiscală este suma restanțelor.</p>
+ <p>Profit operațional după obligații = venit după comision − cheltuieli operaționale − obligații estimate. Profit disponibil estimat = acest rezultat − TVA nerecuperabilă estimată${V.intra==='yes'?' ('+fm(nonrec)+')':' (neinclusă: statut TVA '+(V.intra==='unknown'?'necunoscut':'„nu”')+')'}. Nu este profit fiscal și nu este flux de numerar: nu include rata creditului, investițiile și plățile efective (taxele sunt deja luate în calcul ca estimări, nu se scad a doua oară). Ținta lunară este netă și se compară cu media lunară a anului până acum (${m} luni).</p>
+ ${unc?`<div class="cd" style="border-color:var(--w)"><b>Calcul nedefinitiv</b><p>Rezultatele de mai jos sunt estimări care necesită confirmare contabilă: ${[R.casVolApplied?'CAS voluntar':'',D.pl.lossCarry?'pierderi reportate':'',D.pl.otherInc?'alte venituri relevante':'',R.cassUncertain||(D.pl.cassExc==='yes'&&D.N>0&&D.N<R.cassMinInc)?'excepția de la minimul CASS':''].filter(Boolean).join(', ')}.</p></div>`:''}
+ ${W.length?`<div class="cd" style="border-color:var(--w)"><b>Praguri CAS</b>${W.map(w=>`<p>${esc(w[1])}</p>`).join('')}</div>`:''}
+ <div class="cd"><b>Detalii calcul ${D.y}</b> <span class="tg es">${te}</span>${rw('Venit net fiscal',fm(D.N))}${rw('Prag CAS '+P.casM1+' / '+P.casM2+' salarii',fm(R.T1)+' / '+fm(R.T2))}
+ ${rw('Bază CAS aplicată',R.casBase?fm(R.casBase)+(R.casMand?' (obligatoriu)':' (voluntar)'):'— (sub prag, fără CAS)')}
+ ${rw('CASS calculat (plafon '+fm(R.cassMaxInc)+')',fm(R.cassComputed))}${rw('Diferență CASS până la minim (nedeductibilă)',fm(R.cassTopUp))}
+ ${rw('Contribuții deductibile (CAS + CASS calculat)',fm(r2(R.casDed+R.cassDed)))}${rw('Bază impozabilă',fm(R.taxBase))}
+ ${[['CAS',R.kc],['CASS',R.kcs],['Impozit pe venit',R.kt]].map(([n,k])=>rw(n+': obligație / achitat',fm(k.ob)+' / '+fm(k.pd))+rw(n+': rămas | supraplată (necompensată)',fm(k.due)+' | '+fm(k.over))).join('')}</div>
+ ${F.length||Fv.length?`<div class="cd" style="border-color:var(--w)"><b>De rezolvat pentru un rezultat complet</b>${F.map(x=>'<p>'+esc(x)+'</p>').join('')}${Fv.length?'<p><b>Pentru profitul disponibil:</b></p>'+Fv.map(x=>'<p>'+esc(x)+'</p>').join(''):''}</div>`:''}
+ <p>Calitatea de salariat nu elimină automat CAS sau CASS; veniturile salariale nu sunt incluse aici. Rezultatele sunt estimări, nu declarații fiscale.</p>`}
+function fParam(y,P,pl){const pa='fiscal.years.'+y+'.',pp='fiscal.plan.'+y+'.';
+ return `<div class="cd"><b>Parametri fiscali ${y}</b> <span class="tg ${P.ok?'re':'es'}">${P.ok?'Verificat':'Provizoriu'}</span>${paramsIssues(P).length?'<p style="color:var(--r)"><b>Parametri incoerenți:</b> '+esc(paramsIssues(P).join(' '))+'</p>':''}<p>„Verificat” se poate bifa doar cu sursă (minimum 3 caractere) și dată validă, nu în viitor, iar parametrii să fie coerenți. Orice modificare a cotelor sau pragurilor retrage marcajul.</p>
+ ${inp('Salariu minim brut (RON)',pa+'minWage',P.minWage)}${inp('Cotă CAS (%)',pa+'casRate',P.casRate)}${inp('Prag CAS 1 (salarii minime)',pa+'casM1',P.casM1)}${inp('Prag CAS 2 (salarii minime)',pa+'casM2',P.casM2)}${inp('Cotă CASS (%)',pa+'cassRate',P.cassRate)}${inp('CASS: minim (salarii minime)',pa+'cassMin',P.cassMin)}${inp('CASS: maxim (salarii minime)',pa+'cassMax',P.cassMax)}${inp('Cotă impozit pe venit (%)',pa+'taxRate',P.taxRate)}
+ ${inpN('Cotă TVA implicită (%), opțional',pa+'vatRate',P.vatRate)}${inpN('Plafon înregistrare TVA (RON), opțional',pa+'vatThreshold',P.vatThreshold)}
+ ${inp('Sursă',pa+'src',P.src,1)}${inp('Data verificării (AAAA-LL-ZZ)',pa+'date',P.date,1)}${+y===2027?'<p>Parametrii pentru 2027 rămân provizorii.</p>':chk('Parametri verificați de mine',pa+'ok',P.ok)}</div>
+ <div class="cd"><b>Opțiuni contribuabil ${y}</b>${chk('Contribuție CAS voluntară (sub primul prag)',pp+'casVol',pl.casVol)}${chk('CAS voluntară deductibilă la impozit (doar dacă e confirmat)',pp+'casVolDed',pl.casVolDed)}
+ ${sel('Baza CAS',pp+'casBase',pl.casBase,[['min','Baza minimă aplicabilă'],['24','Bază superioară (al doilea prag)']])}
+ ${sel('Excepție de la minimul CASS',pp+'cassExc',pl.cassExc,[['unknown','Necunoscut'],['yes','Da, confirmată'],['no','Nu']])}
+ ${chk('Am pierderi reportate (necesită ajustare contabilă)',pp+'lossCarry',pl.lossCarry)}${chk('Am alte venituri relevante (necesită ajustare contabilă)',pp+'otherInc',pl.otherInc)}</div>
+ <div class="cd"><b>Adaugă an fiscal</b><label>An<input id="nyear" inputmode="numeric" maxlength="4" placeholder="2028"></label><button data-a="fvAddYear">Adaugă anul</button><p>Se copiază cotele din ultimul an; salariul minim rămâne 0 până îl completezi.</p></div>`}
+const xItems=(list,items,y)=>items.map(it=>{const nt=list==='adj'?(String(it.desc).trim()&&String(it.doc).trim()?'':'<span class="tg es">Nu se ia în calcul</span>'):(it.confirmed?'<span class="tg re">Confirmată</span>':'<span class="tg es">Neconfirmată: nu se ia în calcul</span>');
+ return `<div class="row"><span>${esc(it.desc)}${list==='adj'?' · '+esc(it.doc):''} ${nt}</span><span><b>${fm(it.amount)}</b> <button data-a="xEdit" data-list="${list}" data-id="${esc(it.id)}">Editează</button><button class="d" data-a="xDel" data-list="${list}" data-id="${esc(it.id)}">Șterge</button></span></div>`}).join('');
+function fRecon(D){const pl=D.pl,pp='fiscal.plan.'+D.y+'.',acc=pl.revMode==='acc',gr=pl.accBasis==='gross';
+ return `<div class="cd"><b>Reconciliere ${D.y}</b> <span class="tg es">Realizat + confirmări</span>
+ ${rw('Venit operațional (ture, după comision, fără demo)',fm(D.opRev))}
+ ${sel('Venit fiscal luat din',pp+'revMode',pl.revMode,[['app','Aplicație (venit operațional)'],['acc','Evidența contabilă (introdusă mai jos)']])}
+ ${acc?sel('Venitul contabil introdus este',pp+'accBasis',pl.accBasis,[['unknown','Alege tipul venitului pentru confirmare'],['net','Venit după comision (comisionul e deja scăzut)'],['gross','Venit brut, înainte de comision']])+inpN('Venit din evidența contabilă (RON)',pp+'accRev',pl.accRev)+(gr?inpN('Comision Bolt efectiv (RON)',pp+'accComm',pl.accComm)+sel('Comisionul efectiv este deductibil (confirmat)',pp+'accCommDed',pl.accCommDed,[['unknown','Necunoscut'],['yes','Da, confirmat'],['no','Nu']]):''):''}
+ ${D.accMissing?'<p style="color:var(--w)"><b>Evidența contabilă este selectată, dar venitul lipsește:</b> rezultatul este incomplet; se folosește temporar venitul din aplicație.</p>':''}
+ ${inpN('Încasări efective (RON), pentru comparație',pp+'cash',pl.cash)}
+ ${rw('Venit fiscal utilizat'+(D.gross?' (brut contabil)':''),fm(D.fiscRev)+(D.useAcc?' (contabil)':' (aplicație)'))}
+ ${D.gross?rw('− Comision efectiv deductibil confirmat',fm(D.commDeduct)):''}
+ ${pl.accBasis==='unknown'&&pl.accRev!=null?'<p>Calcul incomplet. Valoarea migrată este păstrată. Confirmă tipul venitului înainte de a folosi estimarea.</p>':''}
+ ${D.commMissing?'<p style="color:var(--w)">Venit brut fără comision efectiv: introdu comisionul pentru deducere.</p>':''}${D.commUnk?'<p style="color:var(--w)">Deductibilitatea comisionului nu este confirmată: nu se scade.</p>':''}
+ ${D.commIgnored?'<p>Comisionul introdus este ignorat: venitul este deja după comision (fără dublă deducere).</p>':''}
+ ${pl.cash!=null?rw('Diferență încasări − venit fiscal',fm(r2(pl.cash-D.fiscRev))):''}
+ ${rw('− TVA nerecuperabilă deductibilă confirmată',fm(D.vatDed))}
+ ${rw('− Cheltuieli deductibile confirmate (operaționale)',fm(D.ded))}
+ ${rw('Cheltuieli operaționale cu deductibilitate necunoscută (neluate în calcul)',fm(D.unkAmt)+' ('+D.nUnk+')')}
+ ${rw('Investiții (nededuse direct)',fm(D.assetsAmt)+' ('+D.nAssets+')')}${rw('− Amortizare fiscală confirmată',fm(D.amort))}${rw('Amortizare neconfirmată (neluată în calcul)',fm(D.amU))}
+ ${rw('± Ajustări documentate',fm(D.adj))}${rw('<b>Venit net fiscal</b>',fm(D.N))}
+ <p>Comisionul Bolt din ture este deja scăzut din venit: nu se scade a doua oară. Comisionul efectiv se deduce doar dacă venitul contabil este brut și deductibilitatea este confirmată. Plățile fiscale din Cheltuieli nu sunt deduse din venit.</p></div>
+ <div class="cd"><b>Ajustări fiscale documentate</b>${xItems('adj',pl.adj,D.y)||'<p>Nicio ajustare.</p>'}<button data-a="xNew" data-list="adj">+ Ajustare</button></div>
+ <div class="cd"><b>Amortizare fiscală</b>${xItems('amort',pl.amort,D.y)||'<p>Nicio amortizare introdusă.</p>'}<button data-a="xNew" data-list="amort">+ Amortizare</button></div>`}
+function fcCalc(D){const pl=D.pl,m=monthsEl(D.y),r=12-m,est=pl.fcMonthly!=null?pl.fcMonthly:(m>0?r2(D.N/m):null);return{m,r,est,Nf:r===0?D.N:(est==null?null:r2(D.N+est*r))}}
+function fFc(D){const P=D.P;if(!paramsOk(P))return blockCard(P);
+ const pl=D.pl,{m,r,est,Nf}=fcCalc(D),Rr=calcFiscal(D.N,P,pl),Rf=Nf==null?null:calcFiscal(Nf,P,pl);
+ const sim=SIM.map(v=>String(v).trim()===''?null:numS(v)),sc=sim.map(v=>v!=null&&isFinite(v)?v:null);
+ const row=(l,a,b)=>`<div class="row"><span>${l}</span><span><b>${a}</b>${b!=null?' → <b>'+b+'</b>':''}</span></div>`;
+ return `<div class="cd"><b>Prognoză ${D.y}</b>
+ ${rw('Realizat până acum ('+m+' luni) <span class="tg re">Realizat</span>',fm(D.N))}
+ ${inpN('Estimare venit net fiscal lunar pentru lunile rămase (RON); gol = media realizată','fiscal.plan.'+D.y+'.fcMonthly',pl.fcMonthly,1)}
+ ${rw('Estimare lunară folosită <span class="tg es">Estimat</span>',est==null?'—':fm(est))}${rw('Luni rămase',String(r))}${rw('Estimat pentru perioada rămasă <span class="tg es">Estimat</span>',est==null?'—':fm(r2(est*r)))}
+ ${rw('Total prognozat an <span class="tg es">Estimat</span>',Nf==null?'—':fm(Nf))}
+ <p>Luna curentă este parțială, deci media realizată poate subestima. Prognoza nu este o garanție.</p></div>
+ ${Rf?`<div class="cd"><b>Obligații: realizat → prognozat</b>${row('CAS',fm(Rr.cas),fm(Rf.cas))}${row('CASS',fm(Rr.cass),fm(Rf.cass))}${row('Impozit',fm(Rr.tax),fm(Rf.tax))}${row('Total',fm(Rr.total),fm(Rf.total))}</div>`:''}
+ <div class="cd"><b>Simulator venit net fiscal anual</b><p>Introdu până la 4 scenarii (RON/an) pentru a compara situația înainte și după pragurile CAS. Folosește opțiunile anului ${D.y}.</p>
+ ${SIM.map((v,i)=>`<label>Scenariu ${i+1}<input data-sim="${i}" inputmode="text" placeholder="—" value="${esc(v)}"></label>`).join('')}<button data-a="fvSimFill">Completează cu pragurile CAS</button>
+ ${sc.map((v,i)=>{if(v==null)return '';const R=calcFiscal(v,P,pl),z=v<R.T1?'sub primul prag':v<R.T2?'între praguri':'peste al doilea prag';return `<div class="cd"><b>Scenariu ${i+1}: ${fm(v)}</b> <span class="tg es">Estimat · ${z}</span>${rw('CAS',fm(R.cas))}${rw('CASS'+(R.cassTopUp>0?' (inclusiv diferență până la minim '+fm(R.cassTopUp)+')':''),fm(R.cass))}${rw('Impozit',fm(R.tax))}${rw('Total obligații',fm(R.total))}${rw('Rămas după obligații',fm(r2(v-R.total)))}${rw('Rată efectivă',v>0?f1(R.total/v*100)+' %':'—')}</div>`}).join('')}</div>`}
+function fVat(y){const V=S.fiscal.vat,VY=vatYear(y),P=VY.P,unk=V.intra==='unknown',yes=V.intra==='yes',tg=unk?'Necunoscut: nu este obligație certă':yes?'Estimat':'Informativ',RL={unknown:'necunoscut',yes:'da',no:'nu'};
+ const rows=VY.months.map(m=>`<div class="cd"><b>${m.mm}</b>${rw('Bază (facturi valide)',fm(m.base))}${rw('TVA estimată',fm(m.est))}${rw('TVA achitată (perioada aferentă)',fm(m.paid))}${rw('TVA rămasă',fm(m.rem))}${rw('Supraplată (nu se compensează)',fm(m.over))}${yes?rw('TVA nerecuperabilă',fm(m.nonrec)):''}
+  ${m.a.map(r=>`<div class="row"><span>${esc(r.supplier)} · ${esc(r.country)} · ${fm(r.base)} × ${vatRate(r,P)==null?'?':f1(vatRate(r,P))+'%'} · recuperabilă: ${RL[r.recov]||'necunoscut'} ${r.recov==='no'?' · deductibilitate fiscală '+(RL[r.fiscDed]||'neconfirmată'):''} ${vatBad(r,P)?'<span class="tg es">Invalidă: exclusă</span>':''}</span><span><button data-a="xEdit" data-list="vat" data-id="${esc(r.id)}">Editează</button><button class="d" data-a="xDel" data-list="vat" data-id="${esc(r.id)}">Șterge</button></span></div>`).join('')}</div>`).join('');
+ return `<div class="cd"><b>Statut TVA</b>${sel('TVA intracomunitar (înregistrat)','fiscal.vat.intra',V.intra,[['unknown','Necunoscut'],['yes','Da'],['no','Nu']])}${sel('TVA normal (plătitor)','fiscal.vat.normal',V.normal,[['unknown','Necunoscut'],['yes','Da'],['no','Nu']])}
+ ${unk?'<p style="color:var(--w)"><b>Statut TVA intracomunitar necunoscut:</b> obligația poate fi zero sau datorată. Valorile de mai jos sunt evidență, nu o obligație certă; TVA nerecuperabilă nu se calculează.</p>':''}${V.normal==='unknown'?'<p style="color:var(--w)">Statut TVA normal necunoscut: nu se calculează TVA colectat sau dedus.</p>':''}</div>
+ <div class="cd"><b>Evidență ${y}</b> <span class="tg es">${tg}</span>${rw('Bază facturi comision Bolt',fm(VY.base))}${rw('TVA estimată',fm(VY.est))}${rw('TVA achitată (plăți TVA din Cheltuieli)',fm(VY.paid))}${rw('TVA rămasă (suma restanțelor lunare)',fm(VY.rem))}${rw('Supraplăți (nu se compensează între luni)',fm(VY.over))}
+ ${yes?rw('TVA nerecuperabilă (cost, intră în profitul disponibil)',fm(VY.nonrec))+(VY.nUnkRecov?rw('TVA cu recuperabilitate necunoscută (neinclusă)',fm(VY.unkRecov)+' ('+VY.nUnkRecov+')'):''):rw('TVA nerecuperabilă',unk?'necunoscută (statut necunoscut)':'— (statut „nu”)')}
+ ${VY.nBad?`<p><b>${VY.nBad} facturi invalide sunt excluse (bază, cotă sau lună invalidă).</b></p>`:''}${VY.nUnal?`<p style="color:var(--w)"><b>${VY.nUnal} plăți TVA (${fm(VY.unalAmt)}) fără perioadă fiscală aferentă nu intră în reconcilierea lunară.</b> Atribuie perioada în Cheltuieli.</p>`:''}${VY.otherPeriods?`<p>Plăți efectuate în ${y} pentru alte perioade: ${fm(VY.otherPeriods)} (apar la perioada lor).</p>`:''}
+ <p>TVA nu se calculează din venitul turelor. Plata se leagă de perioada fiscală aferentă (distinctă de data plății) și se introduce o singură dată, în Cheltuieli (tip fiscală → TVA).</p><button data-a="xNew" data-list="vat">+ Factură comision</button></div>${rows}`}
+function fiscPg(){const ys=yearsOf();if(!ys.length)return '<h2>Taxe PFA</h2><div class="cd"><p>Nu există ani fiscali.</p></div>';
+ if(!S.fiscal.years[xy])xy=ys.includes(new Date().getFullYear())?new Date().getFullYear():ys[ys.length-1];
+ const P=S.fiscal.years[xy],D=fiscData(xy),T=[['fvDash','Panou','dash'],['fvParam','Parametri','param'],['fvRecon','Reconciliere','recon'],['fvFc','Prognoză','fc'],['fvVat','TVA','vat']];
+ return `<h2>Taxe PFA</h2>${msgBox()}<label>An fiscal<select data-g="xy">${ys.map(y=>opt(String(y),String(xy),y)).join('')}</select></label>
+ <div style="margin:8px 0">${T.map(t=>`<button data-a="${t[0]}"${fv===t[2]?' class="p"':''}>${t[1]}</button>`).join('')}</div>
+ ${D.pl.accRev!=null&&D.pl.accBasis==='unknown'?'<p>Calcul incomplet. Alege tipul venitului migrat în Reconciliere.</p>':''}
+ ${!P.ok?'<div class="bn warn" style="margin:0 0 10px">Parametrii fiscali '+xy+' sunt provizorii: toate rezultatele sunt neverificate.</div>':''}${XF?xForm():''}
+ ${fv==='dash'?fDash(D):fv==='param'?fParam(xy,P,D.pl):fv==='recon'?fRecon(D):fv==='fc'?fFc(D):fVat(xy)}`}
+
 /* ---- evenimente ---- */
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.g){const k=t.dataset.g,v=t.value;if(k==='fy'&&/^\d{4}$/.test(v))fy=+v;else if(k==='fmo'&&/^(0|[1-9]|1[0-2])$/.test(v))fmo=+v;else if(k==='fs'&&['real','demo','all'].includes(v))fs=v;else if(k==='ey'&&/^\d{4}$/.test(v))ey=+v;else if(k==='eo'&&/^(0|[1-9]|1[0-2])$/.test(v))eo=+v;else if(k==='ec'&&(v===''||Object.keys(CATS).includes(v)))ec=v;render();return}
+ if(t.dataset.g){const k=t.dataset.g,v=t.value;if(k==='fy'&&/^\d{4}$/.test(v))fy=+v;else if(k==='fmo'&&/^(0|[1-9]|1[0-2])$/.test(v))fmo=+v;else if(k==='fs'&&['real','demo','all'].includes(v))fs=v;else if(k==='ey'&&/^\d{4}$/.test(v))ey=+v;else if(k==='eo'&&/^(0|[1-9]|1[0-2])$/.test(v))eo=+v;else if(k==='ec'&&(v===''||Object.keys(CATS).includes(v)))ec=v;else if(k==='xy'&&S.fiscal.years[v])xy=+v;render();return}
+ if(t.dataset.sim!=null){SIM[+t.dataset.sim]=t.value.slice(0,20);render();return}
  if(t.dataset.f){toggleF();updatePreview();return}
  if(t.dataset.e){toggleE();updatePreviewE();return}
  const p=t.dataset.p;if(!p)return;if(busy){render();return}
+ const lk=p.replace(/^fiscal\.(years|plan)\.\d{4}\./,'fiscal.$1.Y.');
  let v=t.type==='checkbox'?t.checked:t.value;
- if('n' in t.dataset){const l=LIM[p]||[0,1e9];v=num(v);if(!isFinite(v)||v<l[0]||v>l[1]){render();return ask(`Valoare invalidă. Introdu un număr între ${l[0]} și ${l[1]}. Nu s-a modificat nimic.`,()=>{})}}
+ if(ENUM[lk]&&!ENUM[lk].includes(v)){render();return}
+ if('n' in t.dataset){const l=LIM[p]||LIM[lk]||[0,1e9];
+  if(NUL.has(lk)&&String(v).trim()==='')v=null;
+  else{v=(SGN.has(lk)?numS:num)(v);if(!isFinite(v)||v<l[0]||v>l[1]){render();return ask(`Valoare invalidă. Introdu un număr între ${l[0]} și ${l[1]}. Nu s-a modificat nimic.`,()=>{})}}}
  else if(typeof v==='string'){v=v.trim().slice(0,200);const m=p.match(/^s\.tax\.\d+\.(v|d)$/);
-  if(m&&v!==''&&(m[1]==='v'?!isFinite(num(v)):!D(v))){render();return ask(m[1]==='v'?'Valoarea fiscală trebuie să fie un număr, fără simboluri.':'Data trebuie să fie în formatul AAAA-LL-ZZ.',()=>{})}}
- runUI(()=>setP(p,v),'Setarea NU a fost salvată.')});
+  if(m&&v!==''&&(m[1]==='v'?!isFinite(num(v)):!D(v))){render();return ask(m[1]==='v'?'Valoarea fiscală trebuie să fie un număr, fără simboluri.':'Data trebuie să fie în formatul AAAA-LL-ZZ.',()=>{})}
+  if(lk==='fiscal.years.Y.date'&&v!==''&&!D(v)){render();return ask('Data trebuie să fie în formatul AAAA-LL-ZZ.',()=>{})}}
+ runUI(()=>{const m=p.match(/^fiscal\.plan\.(\d{4})\./);if(m)ensurePlan(m[1]);
+  const y=p.match(/^fiscal\.years\.(\d{4})\.(\w+)$/);
+  if(y){const Y=S.fiscal.years[y[1]];if(!Y)return'An fiscal inexistent.';const f=y[2];
+   if(f==='ok'&&v===true){if(y[1]==='2027')return'Parametrii pentru 2027 rămân provizorii.';const why=verifyBlock(Y);if(why)return why}
+   if(f==='src'&&Y.ok&&String(v).trim().length<3)return'Marcajul „verificat” cere sursă: debifează-l mai întâi.';
+   if(f==='date'&&Y.ok&&!(v&&D(v)&&v<=today()))return'Marcajul „verificat” cere o dată validă, nu în viitor: debifează-l mai întâi.';
+   setP(p,v);if(!['ok','src','date'].includes(f))Y.ok=false;return}
+  setP(p,v)},'Setarea NU a fost salvată.')});
 document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){page=g.dataset.go;msg=null;scrollTo(0,0);render();return}
  const a=e.target.dataset.a;if(!a)return;
  if(a==='theme'){const nt=document.documentElement.dataset.t==='dark'?'light':'dark';await runUI(()=>{S.theme=nt},'Tema NU a fost salvată.')}
@@ -490,6 +782,8 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
  if(a==='reload')location.reload();
  if(/^s[A-Z]/.test(a))shiftAct(a,e.target.dataset.id);
  if(/^e[A-Z]/.test(a))expAct(a,e.target.dataset.id);
+ if(/^x[A-Z]/.test(a))xAct(a,e.target.dataset.id,e.target.dataset.list);
+ if(/^fv[A-Z]/.test(a))fiscAct(a);
  if(a==='impt')doImport($('#tx').value);
  if(a==='demoOn')demo();
  if(a==='demoOff')ask('Ștergi toate înregistrările DEMO? Datele tale reale rămân.',async()=>{await runUI(()=>{S.shifts=S.shifts.filter(x=>!x.demo);S.exp=S.exp.filter(x=>!x.demo)},'Ștergerea datelor demo NU a fost salvată.')});
