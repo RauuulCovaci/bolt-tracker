@@ -39,14 +39,14 @@ nav a.on{color:var(--g);font-weight:700}
 <header><h1>Bolt <b>Tracker</b> 2027</h1><button id="th" data-a="theme">Temă</button></header>
 <div id="bn"></div><main id="app"></main><nav id="nav"></nav><div id="m"></div>
 <script>
-const APP='0.4.2',SCHEMA=6,KEY='bbt2027',$=s=>document.querySelector(s);
+const APP='0.5.1',SCHEMA=7,KEY='bbt2027',$=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fm=n=>new Intl.NumberFormat('ro-RO',{style:'currency',currency:'RON'}).format(n||0);
 const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0),pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const fdt=(i,z)=>i?new Date(i).toLocaleString('ro-RO',{dateStyle:'short',timeStyle:'short'}):z;
 /* Fără valori personale în cod: toate valorile pornesc de la zero și se introduc în Setări. */
-const DEF=()=>({v:SCHEMA,theme:null,meta:{backup:null,saved:null,rev:0},shifts:[],exp:[],fiscal:DEFFISC(),s:{mT:0,aT:0,hrs:0,rph:0,acc:0,regime:'real',vatNormal:false,vatIntra:false,
+const DEF=()=>({v:SCHEMA,credit:null,theme:null,meta:{backup:null,saved:null,rev:0},shifts:[],exp:[],fiscal:DEFFISC(),s:{mT:0,aT:0,hrs:0,rph:0,acc:0,regime:'real',vatNormal:false,vatIntra:false,
  loan:{bal:0,rate:0,inst:0,months:0},
  tax:['Plafon CAS (RON)','Plafon CASS (RON)','Cotă impozit pe venit (%)','Plafon înregistrare TVA (RON)'].map(n=>({n,v:'',src:'',d:'',ok:false}))}});
 const FPD=(w,src)=>({minWage:w,casRate:25,casM1:12,casM2:24,cassRate:10,cassMin:6,cassMax:72,taxRate:10,vatRate:null,vatThreshold:null,ok:false,src,date:''});
@@ -88,12 +88,13 @@ async function writeS(){failState=null;const pS=S.meta.saved,pR=S.meta.rev;let j
   const st=await settle(j);
   if(st==='ours'){const o=JSON.parse(j);S.meta.saved=o.meta.saved;S.meta.rev=o.meta.rev;vfail=false;lastRaw=j;mark();return'ok'}
   vfail=true;return failState=st}}
-const snap0=()=>JSON.stringify({shifts:S.shifts,exp:S.exp,s:S.s,theme:S.theme,fiscal:S.fiscal}),back=b=>{const o=JSON.parse(b);S.shifts=o.shifts;S.exp=o.exp;S.s=o.s;S.theme=o.theme;S.fiscal=o.fiscal};
+const snap0=()=>JSON.stringify({shifts:S.shifts,exp:S.exp,s:S.s,theme:S.theme,fiscal:S.fiscal,credit:S.credit}),back=b=>{const o=JSON.parse(b);S.shifts=o.shifts;S.exp=o.exp;S.s=o.s;S.theme=o.theme;S.fiscal=o.fiscal;S.credit=o.credit};
 function transact(mut){const p=q.then(()=>lock(()=>runTx(mut)));q=p.then(()=>{},()=>{});return p}
 async function runTx(mut){
  if(blocked)return{ok:false,state:'broken'};if(conflict)return{ok:false,state:'newer'};
  const bak=snap0();let ab;try{ab=mut()}catch(e){ab='Eroare internă la aplicarea modificării.'}
  if(typeof ab==='string'){back(bak);return{ok:false,state:'abort',msg:ab}}
+ try{validateIds(S,false)}catch(e){back(bak);return{ok:false,state:'abort',msg:'Identificator invalid sau duplicat.'}}
  const r=await writeS();banner();
  if(r==='ok')return{ok:true};back(bak);return{ok:false,state:r}}
 async function snap(){try{if(mode==='none')return{ok:false};const r=await ST.get(KEY);if(!r)return{ok:true,raw:''};
@@ -161,6 +162,137 @@ function setP(p,v){const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o
 function dl(txt,name){try{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));l.download=name;l.click()}catch(x){}}
 
 /* ---- pagini ---- */
+// Credit • sume în bani în registru, rate și grafice
+const cashL=v=>fm(v/100),dateL=d=>d.split('-').reverse().join('.'), moneyL=x=>Number.isSafeInteger(x)&&x>=0&&x<=1e11;
+function monthL(date,n){
+ const [y,m,d]=date.split('-').map(Number),t=new Date(y,m-1+n,1);
+ return [t.getFullYear(),pad(t.getMonth()+1),pad(Math.min(d,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()))].join('-')
+}
+function ledgerL(c,strict=false){
+ let b=c.start,p=0,i=0,f=0,k=0,prev='',ids=new Set(),rows=[];
+ for(const a of c.log){
+  if(strict&&(!a||recordId(a.id,60)!==a.id||ids.has(a.id)||!D(a.date)||a.date<'1900-01-01'||a.date<prev||a.date>today()||!['pay','extra','bank'].includes(a.kind)||![a.p,a.i,a.f,a.bank].every(moneyL)||!b&&a.kind!=='bank'||(a.kind==='bank'?a.p+a.i+a.f!==0:a.bank!==0||a.p>b||!(a.p+a.i+a.f)||a.kind==='extra'&&!a.p)))throw Error();
+  prev=a.date;ids.add(a.id);let old=b;b=a.kind==='bank'?a.bank:b-a.p;
+  if(a.kind==='pay')k++;p+=a.p;i+=a.i;f+=a.f;rows.push({...a,b,delta:b-old})
+ }
+ return {b,p,i,f,k,rows,next:monthL(c.date,k-c.offset),term:c.term-k+c.offset}
+}
+function validL(c){
+ if(c===null)return true;
+ try{
+  if(!c||!moneyL(c.start)||!c.start||!moneyL(c.inst)||!c.inst||![c.fee,c.flat,c.reserve,c.cost].every(moneyL)||![c.rate,c.penalty].every(x=>Number.isFinite(x)&&x>=0&&x<=100)||!Number.isInteger(c.term)||c.term<1||c.term>600||!Number.isInteger(c.offset)||c.offset<0||!D(c.date)||c.date<'1900-01-01'||c.date>'9900-12-31'||!Array.isArray(c.log)||c.log.length>10000)return false;
+  const L=ledgerL(c,true);return c.offset<=L.k&&c.term+c.offset<=10600
+ }catch(e){return false}
+}
+function annuityL(b,r,n){
+ if(!b)return 0;
+ const j=r/1200;
+ return Math.ceil((j?b*j/-Math.expm1(-n*Math.log1p(j)):b/n)-1e-7)
+}
+function scheduleL(c,L,extra=0,lower=false,goal=0){
+ if(!moneyL(extra)||extra>L.b)throw Error('Suma depășește soldul.');
+ let b=L.b-extra,rows=[],interest=0,fee=extra?c.flat+Math.round(extra*c.penalty/100):0,upfront=fee;
+ if(!b)return {rows,interest,fee,upfront,end:today(),inst:0,balloon:0};
+ let n=goal||L.term;if(n<1||n>600)throw Error('Actualizează perioada rămasă.');
+ let inst=goal||lower?annuityL(b,c.rate,n):c.inst,balloon=0;
+ for(let m=0;m<n&&b;m++){
+  const i=Math.round(b*c.rate/1200);
+  if(inst<=i&&m<n-1)throw Error('Rata nu acoperă dobânda. Verifică datele contractului.');
+  let p=m===n-1?b:Math.min(b,inst-i);
+  if(m===n-1)balloon=Math.max(0,p+i-inst);
+  b-=p;interest+=i;fee+=c.fee;
+  rows.push({date:monthL(c.date,L.k-c.offset+m),i,p,b,total:p+i+c.fee})
+ }
+ return {rows,interest,fee,upfront,inst,balloon,end:rows.at(-1).date}
+}
+function monthlyL(ym){
+ if(!S.credit||fs==='demo')return '';
+ const a=S.credit.log.filter(x=>x.date.startsWith(ym)&&x.kind!=='bank'),t=k=>sum(a,x=>x[k]);
+ return '<div class="cd"><b>Credit · plăți efective</b>'+rw('Principal',cashL(t('p')))+rw('Dobândă și comisioane',cashL(t('i')+t('f')))+rw('Ieșire de numerar',cashL(t('p')+t('i')+t('f')))+'<p>Separat de profitul operațional și de cheltuielile Bolt.</p></div>'
+}
+function fieldL(k,label,value='',type='text'){
+ return '<label>'+label+'<input id="lc_'+k+'" type="'+type+'" '+(type==='text'?'inputmode="decimal"':'')+' value="'+esc(value)+'"></label>'
+}
+const amountL=(k,l,v)=>fieldL(k,l,v==null?'':v/100),buttonL=(a,t,cl='')=>'<button class="'+cl+'" data-a="lc_'+a+'">'+t+'</button>';
+function configL(c,L){
+ const old=S.s.loan;
+ return '<details class="cd" '+(!c?'open':'')+'><summary><b>Configurare credit</b></summary><p>Sume în RON. Rata include principal și dobândă. Introdu comisioanele separat.</p>'+
+ (c?rw('Sold curent · corectează prin reconciliere',cashL(L.b)):fieldL('start','Sold actual',old.bal||''))+
+ fieldL('rate','Dobândă anuală nominală (%)',c?c.rate:old.rate||'')+amountL('inst','Rată lunară fără comisioane',c?c.inst:old.inst?Math.round(old.inst*100):null)+
+ fieldL('term','Perioadă rămasă (luni)',c?Math.max(0,L.term):'')+fieldL('date','Următoarea scadență',c?L.next:'','date')+
+ amountL('fee','Comision lunar',c?.fee||0)+fieldL('penalty','Comision anticipare (%)',c?.penalty||0)+amountL('flat','Comision fix per anticipare',c?.flat||0)+
+ amountL('cost','Cheltuieli operaționale lunare estimate',c?.cost||0)+amountL('reserve','Rezervă fiscală lunară estimată',c?.reserve||0)+
+ '<p>Completează rezerva din bugetul tău. Zero înseamnă că nu aloci nimic. Modificările afectează doar estimările viitoare.</p>'+buttonL('save','Salvează creditul','p')+'</details>'
+}
+function tableL(a){
+ return '<details class="cd"><summary>Grafic estimativ · '+a.rows.length+' rate</summary><div style="overflow:auto"><table style="width:100%;font-size:13px;text-align:right;white-space:nowrap;border-spacing:10px"><thead><tr><th>Scadență</th><th>Principal</th><th>Dobândă</th><th>Comision</th><th>Total</th><th>Sold</th></tr></thead><tbody>'+a.rows.map(r=>'<tr><td>'+dateL(r.date)+'</td>'+[r.p,r.i,r.total-r.p-r.i,r.total,r.b].map(x=>'<td>'+cashL(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>'
+}
+function budgetL(c,L,n){
+ const a=scheduleL(c,L,0,false,n),pay=Math.max(...a.rows.map(x=>x.total));
+ return {a,pay,profit:pay+c.reserve,revenue:pay+c.reserve+c.cost}
+}
+function goalsL(c,L){
+ const goal=S.s.loan.months;
+ return '<h2>Achitare integrală · estimări</h2><p>Profitul disponibil după cheltuieli și rezerva fiscală trebuie să acopere plata. Venitul Bolt este după comision. Calculul presupune rate egale renegociate, fără anticipări suplimentare.</p>'+
+ [...new Set([12,16,18,24,...(Number.isInteger(goal)&&goal>0?[goal]:[])])].map(n=>{
+ const {a,pay,profit,revenue}=budgetL(c,L,n);
+ return '<div class="cd"><b>'+n+' luni</b> <span class="tg es">'+dateL(a.end)+'</span>'+rw('Profit disponibil necesar / lună',cashL(pay))+rw('Profit operațional înainte de rezervă',cashL(profit))+rw('Venit Bolt necesar / lună',cashL(revenue))+rw('Dobândă totală',cashL(a.interest))+rw('Total cu comisioane',cashL(L.b+a.interest+a.fee))+'<p>Include comisionul lunar. Buget calculat pentru cea mai mare rată.'+(n>L.term?' Necesită prelungirea termenului.':'')+'</p></div>'
+ }).join('')
+}
+function loanPage(){
+ const c=S.credit,L=c&&ledgerL(c),title='<h2>Credit</h2>';
+ if(!c)return title+'<p>Introdu soldul și condițiile din ultimul extras. Poți simula rambursări fără să înregistrezi plăți.</p>'+configL(c,L);
+ const pct=Math.min(100,Math.max(0,(1-L.b/c.start)*100));
+ let html=title+'<div class="cd"><div class="k">'+(L.b?'Sold rămas':'Credit achitat')+'</div><div class="v">'+cashL(L.b)+'</div><div style="background:var(--bd);border-radius:8px;overflow:hidden;margin:12px 0"><div style="height:9px;background:var(--g);width:'+pct+'%"></div></div><b>'+f1(pct)+'% din soldul inițial eliminat</b>'+rw('Sold de pornire',cashL(c.start))+rw('Principal plătit',cashL(L.p))+rw('Dobândă plătită',cashL(L.i))+rw('Comisioane plătite',cashL(L.f))+rw('Total plătit',cashL(L.p+L.i+L.f))+rw('Ajustări de sold',cashL(L.b+L.p-c.start))+'</div>';
+ if(L.b)html+=configL(c,L)+'<h2>Plan curent</h2><p>Estimare cu dobândă constantă, calculată lunar pe sold și rotunjită la bani. Prima scadență include o lună întreagă. Verifică extrasul pentru dobânda la zi.</p>';
+ if(L.b&&L.next<today())html+='<p style="color:var(--w)">Scadență trecută. Înregistrează plățile sau actualizează data înainte de a folosi estimările.</p>';
+ if(L.b)try{
+ const a=scheduleL(c,L);
+ html+='<div class="cd">'+rw('Următoarea rată · '+dateL(L.next),cashL(a.rows[0].total))+rw('Rate estimate',a.rows.length)+rw('Dobândă rămasă',cashL(a.interest))+rw('Comisioane rămase',cashL(a.fee))+rw('Închidere estimată',dateL(a.end))+(a.balloon>1?'<p style="color:var(--w)">Rata introdusă lasă un rest la termen. Ultima plată estimată este '+cashL(a.rows.at(-1).total)+'.</p>':'')+'</div>'+tableL(a)
+ }catch(e){html+='<p style="color:var(--w)">'+esc(e.message)+'</p>'}
+ html+='<h2>Registru efectiv</h2><p>Folosește defalcarea din extras. Nu repeta aceste plăți în Cheltuieli. Principalul reduce soldul. Dobânda și comisioanele sunt costuri de finanțare separate de profitul Bolt.</p>';
+ if(L.b)html+='<details class="cd"><summary>Adaugă o plată efectivă</summary><label>Tip<select id="lc_kind"><option value="pay">Rată lunară</option><option value="extra">Rambursare anticipată</option></select></label>'+fieldL('paid','Data plății',today(),'date')+amountL('p','Principal')+amountL('i','Dobândă',0)+amountL('f','Comisioane',0)+'<p>O rată lunară avansează scadența cu o lună. După o anticipare, actualizează condițiile conform noului grafic bancar.</p>'+buttonL('record','Înregistrează plata','p')+'</details>';
+ html+='<details class="cd"><summary>Reconciliere cu extrasul</summary>'+fieldL('asof','Data extrasului',today(),'date')+amountL('bank','Sold principal din extras')+'<p>Ajustarea modifică soldul fără a înregistra o plată.</p>'+buttonL('bank','Compară soldul')+'</details>';
+ if(L.rows.length)html+='<details class="cd"><summary>Istoric · '+L.rows.length+' operațiuni</summary>'+buttonL('undo','Anulează ultima operațiune','d')+L.rows.slice().reverse().map(x=>'<div class="cd"><b>'+dateL(x.date)+' · '+({bank:'Reconciliere',pay:'Rată',extra:'Anticipare'})[x.kind]+'</b>'+(x.kind==='bank'?rw('Diferență',cashL(x.delta)):rw('Principal',cashL(x.p))+rw('Dobândă',cashL(x.i))+rw('Comisioane',cashL(x.f)))+rw('Sold',cashL(x.b))+'</div>').join('')+'</details>';
+ if(!L.b)return html;
+ return html+'<h2>Simulator · estimativ</h2><div class="cd"><p>Anticipare acum, înaintea următoarei perioade de dobândă. Nu se înregistrează ca plată.</p>'+amountL('extra','Principal rambursat anticipat')+buttonL('full','Completează soldul integral')+buttonL('sim','Compară opțiunile','p')+'<div id="lc_out"></div></div>'+goalsL(c,L)
+}
+function simulateL(c,L,x){
+ if(!x||x>L.b)throw Error('Introdu o sumă pozitivă, cel mult soldul curent.');
+ let a;try{a=scheduleL(c,L)}catch(e){if(x!==L.b)throw e}
+ return (x===L.b?[false]:[false,true]).map(lower=>{
+ const t=scheduleL(c,L,x,lower),save=a?a.interest-t.interest:0;
+ return '<div class="cd"><b>'+(x===L.b?'Închidere integrală':lower?'Reducerea ratei':'Reducerea perioadei')+'</b>'+rw('Plată acum, inclusiv comision',cashL(x+t.upfront))+rw('Comision anticipare',cashL(t.upfront))+rw('Rate rămase',t.rows.length)+(a?rw('Luni economisite',a.rows.length-t.rows.length):'')+(lower&&t.inst>=c.inst?'<p>La termenul configurat, rata recalculată nu scade. Verifică plata finală din graficul curent.</p>':'')+rw('Prima rată cu comision',cashL(t.rows[0]?.total||0))+rw('Închidere estimată',dateL(t.end))+rw('Dobândă rămasă',cashL(t.interest))+(a?rw('Dobândă economisită',cashL(save))+rw('Economie netă cu comisioane',cashL(save+a.fee-t.fee)):'<p>Fără grafic valid pentru comparație.</p>')+(t.balloon>1?rw('Ultima plată ajustată',cashL(t.rows.at(-1).total)):'')+(t.rows.length?tableL(t):'')+'</div>'
+ }).join('')
+}
+async function creditAction(a){
+ if(busy)return;
+ const c=S.credit,L=c&&ledgerL(c),get=k=>$('#lc_'+k).value.trim(),read=(k,places=2)=>{
+ const v=get(k),x=num(v);if(!v||!Number.isFinite(x)||x>1e9||(v.split(/[.,]/)[1]||'').length>places)throw Error('Verifică valoarea pentru „'+$('#lc_'+k).parentNode.firstChild.textContent+'”.');return x},amt=k=>Math.round(read(k)*100);
+ const save=async next=>{if(!validL(next))return ask('Verifică soldul, rata, perioada, dobânda și comisioanele.',()=>{});
+ const done=await runUI(()=>{if(S.credit!==c)return 'Date schimbate. Reîncarcă pagina.';S.credit=next},'Creditul nu a fost salvat.');if(done&&page==='loan')scrollTo(0,0)};
+ try{
+ if(a==='save'){
+ const next={start:c?c.start:amt('start'),rate:read('rate',6),inst:amt('inst'),date:get('date'),term:read('term',0),fee:amt('fee'),penalty:read('penalty',6),flat:amt('flat'),cost:amt('cost'),reserve:amt('reserve'),offset:L?L.k:0,log:c?c.log:[]};
+ if(c&&L.next===next.date&&L.term===next.term){next.date=c.date;next.term=c.term;next.offset=c.offset}
+ if(!next.start||!next.inst||next.rate>100||next.penalty>100||!D(next.date)||next.term<1||next.term>600)throw Error('Soldul și rata trebuie să fie pozitive. Verifică data, perioada de 1–600 luni și procentele de 0–100%.');
+ return await save(next)}
+ if(a==='full'){$('#lc_extra').value=(L.b/100).toFixed(2);$('#lc_out').innerHTML='';return}
+ if(a==='sim'){$('#lc_out').innerHTML='';$('#lc_out').innerHTML=simulateL(c,L,amt('extra'));return}
+ if(a==='undo'){const log=c.log.slice(0,-1),n=log.filter(x=>x.kind==='pay').length,delta=Math.max(0,c.offset-n);
+ if(c.term+delta>600)throw Error('Redu mai întâi perioada configurată pentru a putea anula rata.');
+ return ask('Anulezi ultima operațiune și refaci soldul anterior?',()=>save({...c,log,offset:c.offset-delta,term:c.term+delta,date:monthL(c.date,-delta)}))}
+ const bank=a==='bank',date=get(bank?'asof':'paid');
+ if(!D(date)||date<'1900-01-01'||date>today()||date<(c.log.at(-1)?.date||''))throw Error('Folosește o dată validă, în ordine cronologică, cel târziu azi.');
+ const x={id:genId(),date,kind:bank?'bank':get('kind'),p:bank?0:amt('p'),i:bank?0:amt('i'),f:bank?0:amt('f'),bank:bank?amt('bank'):0};
+ if(x.p>L.b||!bank&&(!x.p&&!x.i&&!x.f||x.kind==='extra'&&!x.p))throw Error('Verifică plata. Principalul nu poate depăși soldul, iar anticiparea cere principal pozitiv.');
+ if(bank&&x.bank===L.b)throw Error('Soldul coincide deja cu extrasul.');
+ const next={...c,log:[...c.log,x]};
+ ask(bank?'Sold nou '+cashL(x.bank)+'. Ajustare fără plată de '+cashL(x.bank-L.b)+'. Confirmi?':'Înregistrezi '+cashL(x.p+x.i+x.f)+'? Sold după plată '+cashL(L.b-x.p)+'.',()=>save(next))
+ }catch(e){ask(esc(e.message),()=>{})}
+}
+document.addEventListener('input',e=>{if(e.target.id==='lc_extra')$('#lc_out').innerHTML=''})
+
 function home(){
  const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1),s=S.s;
  const bs=badShiftSet(),ms0=S.shifts.filter(x=>vis(x)&&x.date.startsWith(ym)),me0=S.exp.filter(x=>vis(x)&&x.date.startsWith(ym)),ms=ms0.filter(x=>!bs.has(x.id)),me=me0.filter(x=>!expAmtBad(x)),nx=ms0.length-ms.length+me0.length-me.length,tI=nx?'Incomplet':'Realizat',cI=nx?'es':'re';
@@ -174,24 +306,24 @@ function home(){
  ${kpi('Profit operațional',fm(rev-opc),nu||nx?'Incomplet':'Realizat',nu||nx?'es':'re')}${kpi('Ore lucrate',f1(h)+' h',tI,cI)}${kpi('Venit / oră',rf(ratio(rev,h),fm),tI,cI)}${kpi('Kilometri',f1(sum(ms,x=>x.km))+' km',tI,cI)}</div>
  ${nx?'<p style="margin-top:8px">'+nx+' înregistrări cu valori invalide sunt excluse din calcule (vezi Ture și Cheltuieli).</p>':''}<div class="cd"><div class="k">Țintă lunară setată (netă, după taxe)</div><div class="v">${s.mT?fm(s.mT):'Nesetată'}</div><span class="tg dv">Setare</span>
  <p style="margin-top:8px">Compararea cu ținta va fi disponibilă după modulul fiscal.</p></div>
- <h2>Estimări din setări</h2><div class="grid">${kpi('Venit anual estimat',fm(estA),'Estimat','es')}${kpi('Venit lunar estimat',fm(estA/12),'Estimat','es')}</div>
+ ${monthlyL(ym)}<h2>Estimări din setări</h2><div class="grid">${kpi('Venit anual estimat',fm(estA),'Estimat','es')}${kpi('Venit lunar estimat',fm(estA/12),'Estimat','es')}</div>
  <p style="margin-top:10px">Venit după comision = venitul Bolt după comision + bacșișuri și bonusuri adăugate separat; înainte de cheltuieli și taxe. Rata creditului nu este cheltuială și nu intră în profit.</p>`}
 
-function more(){return `<h2>Mai mult</h2><div class="cd">${[['loan','Credit','În dezvoltare'],['an','Analiză','În dezvoltare'],['set','Setări',''],['data','Date și backup','']].map(a=>`<div class="row" data-go="${a[0]}"><b>${a[1]}</b><span class="mu">${a[2]||'›'}</span></div>`).join('')}</div><p>Versiune ${APP} · schema ${SCHEMA}</p>`}
+function more(){return `<h2>Mai mult</h2><div class="cd">${[['loan','Credit',''],['an','Analiză','În dezvoltare'],['set','Setări',''],['data','Date și backup','']].map(a=>`<div class="row" data-go="${a[0]}"><b>${a[1]}</b><span class="mu">${a[2]||'›'}</span></div>`).join('')}</div><p>Versiune ${APP} · schema ${SCHEMA}</p>`}
 
 function settings(){const s=S.s,l=s.loan,r=l.rate/1200,i=l.bal*r;
  let n='—';if(l.bal>0&&l.inst>0){if(l.inst>i)n=(r?-Math.log(1-r*l.bal/l.inst)/Math.log(1+r):l.bal/l.inst).toFixed(1)+' luni';else n='rata nu acoperă dobânda'}
  const need=l.months>0&&l.bal>0?(r?l.bal*r/(1-Math.pow(1+r,-l.months)):l.bal/l.months):0;
  return `<h2>Setări</h2><p>Valorile rămân doar în acest browser și nu sunt incluse în codul aplicației.</p>
  <div class="cd"><b>Ținte și venit</b>${inp('Țintă lunară (RON)','s.mT',s.mT)}${inp('Țintă anuală (RON)','s.aT',s.aT)}${inp('Ore de lucru planificate / an','s.hrs',s.hrs)}${inp('Venit estimat pe oră (RON, după comision)','s.rph',s.rph)}${inp('Buget contabilitate (RON / an)','s.acc',s.acc)}</div>
- <div class="cd"><b>Credit auto</b>${inp('Sold (RON)','s.loan.bal',l.bal)}${inp('Dobândă anuală (%)','s.loan.rate',l.rate)}${inp('Rată lunară (RON)','s.loan.inst',l.inst)}${inp('Obiectiv rambursare (luni)','s.loan.months',l.months)}
- <p style="margin-top:10px">Dobândă lunară aprox.: <b>${fm(i)}</b> <span class="tg es">Estimat</span><br>Durată la rata curentă: <b>${n}</b> <span class="tg es">Estimat</span><br>Plată lunară necesară pentru obiectiv: <b>${fm(need)}</b> <span class="tg es">Estimat</span></p></div>
+ <div class="cd"><b>Credit auto</b><br><button data-go="loan">Deschide creditul</button>${S.credit?rw('Sold curent',cashL(ledgerL(S.credit).b))+inp('Obiectiv personal (luni)','s.loan.months',l.months):`${inp('Sold (RON)','s.loan.bal',l.bal)}${inp('Dobândă anuală (%)','s.loan.rate',l.rate)}${inp('Rată lunară (RON)','s.loan.inst',l.inst)}${inp('Obiectiv rambursare (luni)','s.loan.months',l.months)}
+ <p style="margin-top:10px">Dobândă lunară aprox.: <b>${fm(i)}</b> <span class="tg es">Estimat</span><br>Durată la rata curentă: <b>${n}</b> <span class="tg es">Estimat</span><br>Plată lunară necesară pentru obiectiv: <b>${fm(need)}</b> <span class="tg es">Estimat</span></p>`}</div>
  <div class="cd"><b>Fiscal</b><p>Parametrii fiscali pe ani și opțiunile contribuabilului se configurează în fila Taxe. Aici rămân regimul PFA și statutul TVA (implicit necunoscut).</p>
  ${sel('Regim PFA','s.regime',s.regime,[['real','Sistem real'],['norma','Normă de venit']])}
  ${sel('TVA normal (plătitor)','fiscal.vat.normal',S.fiscal.vat.normal,[['unknown','Necunoscut'],['yes','Da'],['no','Nu']])}${sel('TVA intracomunitar (înregistrat)','fiscal.vat.intra',S.fiscal.vat.intra,[['unknown','Necunoscut'],['yes','Da'],['no','Nu']])}</div>`}
 
 function data(){const nd=S.shifts.filter(x=>x.demo).length+S.exp.filter(x=>x.demo).length;
- return `<h2>Date și backup</h2><div class="cd"><p>Ture: ${S.shifts.length} · Cheltuieli: ${S.exp.length} · Demo: ${nd}</p>
+ return `<h2>Date și backup</h2><div class="cd"><p>Ture: ${S.shifts.length} · Cheltuieli: ${S.exp.length} · Demo: ${nd}</p>${S.credit?rw('Credit · operațiuni',S.credit.log.length):''}
  <div class="row"><span>Ultima salvare verificată</span><span>${fdt(S.meta.saved,'niciuna')}</span></div>
  <div class="row"><span>Ultimul backup generat</span><span>${fdt(S.meta.backup,'niciunul')}</span></div>
  <div class="row"><span>Protecție contra ștergerii</span><span>${pers===undefined?'nesuportată / necunoscută':pers?'solicitată, acordată':'neacordată'}</span></div>
@@ -205,7 +337,7 @@ function data(){const nd=S.shifts.filter(x=>x.demo).length+S.exp.filter(x=>x.dem
 
 const pages={home,shifts:shiftsPg,
  exp:expPg,
- tax:fiscPg,more,loan:()=>dev('Credit','Graficul de rambursare și rambursările anticipate vor fi adăugate ulterior. Estimările de bază sunt în Setări.'),
+ tax:fiscPg,more,loan:loanPage,
  an:()=>dev('Analiză','Trenduri, cost pe km și realizarea țintelor vor fi adăugate ulterior.'),set:settings,data};
 const tabs=[['home','Acasă'],['shifts','Ture'],['exp','Cheltuieli'],['tax','Taxe'],['more','Mai mult']];
 function render(){const y=scrollY;if(formOpen&&page==='shifts'&&$('#sf'))readForm();if(eFormOpen&&page==='exp'&&$('#ef'))readEForm();if(XF&&page==='tax'&&$('#xf'))readXForm();if(fs==='demo'&&!hasDemo())fs='real';
@@ -230,16 +362,81 @@ const MIG={1:o=>{const s=o.s;if(!s||typeof s!=='object'||Array.isArray(s))throw 
   const f=o.fiscal;if(f&&typeof f==='object'&&!Array.isArray(f)){
    if(Array.isArray(f.vatRecs))f.vatRecs=f.vatRecs.map(r=>r&&typeof r==='object'&&!Array.isArray(r)?Object.assign({recov:'unknown'},r):r);
    if(f.plan&&typeof f.plan==='object'&&!Array.isArray(f.plan))for(const k of Object.keys(f.plan)){const p=f.plan[k];if(p&&typeof p==='object'&&!Array.isArray(p))f.plan[k]=Object.assign({accComm:null,accCommDed:'unknown'},p,{accBasis:p.accRev!=null?'unknown':'net'})}}
-  o.v=6}};
+  o.v=6},6:o=>{o.credit=null;o.v=7}};
 function migrate(o){o=JSON.parse(JSON.stringify(o));while(o.v<SCHEMA){const f=MIG[o.v];if(!f)throw 0;f(o)}if(o.v!==SCHEMA)throw 0;return o}
 function prep(o){try{const r=prep0(o);if(!r.errs.length){const c=prep0(JSON.parse(JSON.stringify(r.d)));if(c.errs.length)return{errs:['Verificare internă eșuată: '+c.errs[0]]}}return r}catch(e){return{errs:['Structură invalidă sau incompletă.']}}}
+// Canonicalize on the migration copy only. Never repair the active state during import.
+function recordId(value,max=40){
+ if(typeof value!=='string'||value.length>max+128)throw Error();
+ const id=value.replace(/^ +| +$/g,'');
+ if(!id||id.length>max||/[^A-Za-z0-9._:-]/.test(id)||!/[A-Za-z0-9]/.test(id))throw Error();
+ return id
+}
+function validateIds(o,normalize){
+ const used=new Set();
+ function batch(rows,max){
+  if(!Array.isArray(rows))throw Error();
+  for(const row of rows){
+   const id=recordId(row.id,max);
+   if(used.has(id)||(!normalize&&row.id!==id))throw Error();
+   used.add(id);
+   if(normalize)row.id=id
+  }
+ }
+ batch(o.shifts);batch(o.exp);
+ batch(o.fiscal?.vatRecs??[]);
+ for(const p of Object.values(o.fiscal?.plan??{})){batch(p.adj??[]);batch(p.amort??[])}
+ if(o.credit)batch(o.credit.log,60)
+}
+function complete7(o){
+ const has=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
+ function requireFields(x,keys){
+  if(!x||typeof x!=='object'||Array.isArray(x)||keys.some(k=>!has(x,k)))throw Error()
+ }
+ function rows(list,keys,strings=[],flags=[]){
+  if(!Array.isArray(list))throw Error();
+  for(const x of list){
+   requireFields(x,keys.split(' '));
+   if(strings.some(k=>typeof x[k]!=='string')||flags.some(k=>typeof x[k]!=='boolean'))throw Error()
+  }
+ }
+ const stamp=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
+ requireFields(o,Object.keys(DEF()));
+ if(![null,'light','dark'].includes(o.theme))throw Error();
+ requireFields(o.meta,['backup','saved','rev']);
+ if(!Number.isInteger(o.meta.rev)||o.meta.rev<0||o.meta.rev>1e9||[o.meta.saved,o.meta.backup].some(v=>v!==null&&!stamp(v)))throw Error();
+ // Raw local snapshots have neither export field.
+ if(has(o,'app')||has(o,'exportedAt')){
+  if(typeof o.app!=='string'||!/^\d+\.\d+\.\d+$/.test(o.app)||!stamp(o.exportedAt))throw Error()
+ }
+ requireFields(o.s,Object.keys(DEF().s));requireFields(o.s.loan,Object.keys(DEF().s.loan));
+ if(typeof o.s.vatNormal!=='boolean'||typeof o.s.vatIntra!=='boolean')throw Error();
+ rows(o.s.tax,'n v src d ok',['n','v','src','d'],['ok']);
+ rows(o.shifts,'id date h km rides inc base comm tips bonus note demo',['note'],['demo']);
+ rows(o.exp,'id date cat paid ded dedPct supplier doc note type taxKind taxYear taxPeriod demo',['supplier','doc','note'],['demo']);
+ if(o.exp.some(x=>!Number.isFinite(x.ded)))throw Error();
+ for(const p of Object.values(o.fiscal.plan)){
+  rows(p.adj,'id desc doc amount',['desc','doc']);
+  rows(p.amort,'id desc amount confirmed',['desc'],['confirmed'])
+ }
+ rows(o.fiscal.vatRecs,'id supplier country month base rate recov fiscDed note',['supplier','country','note']);
+ if(o.credit!==null){
+  requireFields(o.credit,'start rate inst term date fee flat penalty reserve cost offset log'.split(' '));
+  rows(o.credit.log,'id date kind p i f bank')
+ }
+}
+
 function prep0(o){const E=[];
  if(!o||typeof o!=='object'||!Number.isInteger(o.v)||o.v<1)return{errs:['Versiunea schemei lipsește sau este invalidă.']};
  if(o.v>SCHEMA)return{errs:['Backup dintr-o versiune mai nouă a aplicației (schema '+o.v+').']};
  const originalSchema=o.v;
  o=migrate(o);
- if(originalSchema===6){try{checkFiscal(o.fiscal,o.app===APP)}catch(e){return{errs:['Secțiunea fiscală este incompletă sau invalidă. Folosește un backup integral.']}}}
+ if(originalSchema>=6){try{checkFiscal(o.fiscal,originalSchema===7||o.app==="0.4.2")}catch(e){return{errs:['Secțiunea fiscală este incompletă sau invalidă. Folosește un backup integral.']}}}
  const d=DEF(),s=o.s;
+ if(originalSchema===7)try{complete7(o)}catch(e){return{errs:['Schema 7 este incompletă sau invalidă. Folosește o copie integrală.']}}
+ try{validateIds(o,true)}catch(e){return{errs:['Identificator lipsă, invalid sau duplicat. Verifică înregistrările din backup.']}}
+ if(!validL(o.credit))return{errs:['Date de credit incomplete, duplicate sau sold neconcordant.']};
+ d.credit=o.credit;
  const N=(x,l,mx)=>{if(typeof x!=='number'||!isFinite(x)||x<0||x>(mx||1e9)){if(E.length<8)E.push(l+' invalid');return 0}return x};
  const T=(x,l)=>{if(x==null||x==='')return'';if(typeof x!=='string'||x.length>200){if(E.length<8)E.push(l+' invalid');return''}return x};
  const B=x=>x===true,I=x=>x===null||x==null?null:(typeof x==='string'&&!isNaN(Date.parse(x))?x:(E.length<8&&E.push('dată meta invalidă'),null));
@@ -266,8 +463,7 @@ function prep0(o){const E=[];
   const dp=x.dedPct===null||typeof x.dedPct==='number'||(typeof x.dedPct==='string'&&x.dedPct.length<=50)?x.dedPct:(E.push(L+'procent deductibil: tip invalid'),null);
   d.exp.push({id:x.id,date:x.date,cat,paid:N(x.paid,L+'plătit'),ded:x.ded==null?0:(typeof x.ded==='number'?x.ded:(E.push(L+'sumă deductibilă invalidă'),0)),dedPct:dp,supplier:T2(x.supplier,L+'furnizor'),doc:T2(x.doc,L+'document'),note:T2(x.note,L+'observații'),type,taxKind:tkk,taxYear:tky,taxPeriod:tkp,demo:B(x.demo)})}
  d.fiscal=prepFisc(o.fiscal,E);
- const seen=new Set();
- for(const x of fiscalRows(d.fiscal)){const id=x.id.trim();if(!id||seen.has(id)){E.push('Identificator fiscal lipsă sau duplicat.');break}seen.add(id)}
+
  return{d,errs:E,orig:o,warn:E.length?0:shiftIssues(d.shifts).size+expIssues(d.exp).size}}
 
 /* ---- import / export / demo ---- */
@@ -278,7 +474,7 @@ async function doImport(txt){
  let o;try{o=JSON.parse(txt)}catch(e){return bad(['Fișierul nu este JSON valid.'])}
  const ov=o&&o.v,r=prep(o);if(r.errs.length)return bad(r.errs);
  const d=r.d,dm=d.shifts.filter(x=>x.demo).length+d.exp.filter(x=>x.demo).length;
- ask(`<b>Backup valid.</b><br>Schema: ${ov}${ov<SCHEMA?' (va fi migrată la '+SCHEMA+')':''}<br>Ture: ${d.shifts.length} · Cheltuieli: ${d.exp.length} · Demo: ${dm}<br>Backup din: ${fdt(d.meta.backup,'necunoscut')}<br>${r.warn?'<b>Atenție:</b> '+r.warn+' înregistrări nu respectă regulile curente de validare. Se păstrează nemodificate, apar marcate „De verificat”, iar cele cu valori invalide sunt excluse din calcule.<br>':''}<br>Datele curente (${S.shifts.length} ture, ${S.exp.length} cheltuieli, plus setările) vor fi <b>suprascrise</b>. O copie de siguranță a stării actuale se păstrează automat.`,
+ ask(`<b>Backup valid.</b><br>Credit importat ${d.credit?cashL(ledgerL(d.credit).b)+' · '+d.credit.log.length+' operațiuni':'absent'}${S.credit?' · Istoricul curent al creditului va fi înlocuit.':''}<br>Schema: ${ov}${ov<SCHEMA?' (va fi migrată la '+SCHEMA+')':''}<br>Ture: ${d.shifts.length} · Cheltuieli: ${d.exp.length} · Demo: ${dm}<br>Backup din: ${fdt(d.meta.backup,'necunoscut')}<br>${r.warn?'<b>Atenție:</b> '+r.warn+' înregistrări nu respectă regulile curente de validare. Se păstrează nemodificate, apar marcate „De verificat”, iar cele cu valori invalide sunt excluse din calcule.<br>':''}<br>Datele curente (${S.shifts.length} ture, ${S.exp.length} cheltuieli, plus setările) vor fi <b>suprascrise</b>. O copie de siguranță a stării actuale se păstrează automat.`,
   async()=>{if(busy)return bad(['O altă operație este în curs. Încearcă din nou.']);busy=true;let r;try{r=await importApply(d)}finally{busy=false}render();if(!r.ok)bad([r.msg])})}
 function demo(){if(demoBusy||busy)return;demoBusy=true;
  const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-';
@@ -358,7 +554,7 @@ function parseShift(f,id,demo){const E=[];
 async function persistRec(key,obj,editing,sig,Nm,after){if(busy)return false;busy=true;let r={ok:false,state:'abort',msg:'Eroare internă.'};
  try{r=await transact(()=>{const A=S[key],i=A.findIndex(x=>x.id===obj.id);
   if(editing){if(i<0)return Nm+' nu mai există (a fost ștearsă sau înlocuită).';if(sig!==undefined&&JSON.stringify(A[i])!==sig)return Nm+' a fost modificată între timp. Redeschide-o și reia modificarea.';A[i]=obj;return}
-  if(i>=0)return;A.push(obj)})}catch(e){}
+  if(i>=0)return 'Identificator duplicat.';A.push(obj)})}catch(e){}
  busy=false;
  if(r.ok){after();msg={t:Nm+' a fost '+(editing?'actualizată':'salvată')+' și verificată în stocare.',c:''}}
  else msg={t:failText(Nm+' NU a fost salvată.',r),c:'bad'};
@@ -653,7 +849,7 @@ function xAct(a,id,list){
   if(list2==='vat'&&XF.F.fiscDed==='yes'&&XF.F.recov!=='no')r.E.push('Confirmă mai întâi că TVA este nerecuperabilă.');
   if(r.E.length){$('#xe').innerHTML=r.E.slice(0,6).map(esc).join('<br>');return}
   const obj=Object.assign({id:id||genId()},r.obj),dup=list2==='vat'&&S.fiscal.vatRecs.some(z=>z.id!==obj.id&&z.month===obj.month&&z.supplier.toLowerCase()===obj.supplier.toLowerCase()&&z.base===obj.base&&z.rate===obj.rate);
-  const go=async()=>{const ok=await runUI(()=>{if(!id&&fiscalRows(S.fiscal).some(x=>x.id.trim()===obj.id.trim()))return'Identificator fiscal duplicat.';const A=xRef(list2,y),i=A.findIndex(z=>z.id===obj.id);if(id&&i<0)return'Înregistrarea nu mai există.';if(i>=0)A[i]=obj;else A.push(obj)},'Înregistrarea NU a fost salvată.');if(ok){XF=null;msg={t:'Salvat și verificat în stocare.',c:''};render()}};
+  const go=async()=>{const ok=await runUI(()=>{if(!id&&fiscalRows(S.fiscal).some(x=>x.id===obj.id))return'Identificator fiscal duplicat.';const A=xRef(list2,y),i=A.findIndex(z=>z.id===obj.id);if(id&&i<0)return'Înregistrarea nu mai există.';if(i>=0)A[i]=obj;else A.push(obj)},'Înregistrarea NU a fost salvată.');if(ok){XF=null;msg={t:'Salvat și verificat în stocare.',c:''};render()}};
   if(dup)ask('Există deja o factură identică (aceeași lună, furnizor și valori). Salvezi totuși?',go);else go()}}
 function fiscAct(a){
  if(a==='fvSimFill'){const P=S.fiscal.years[xy];if(paramsOk(P)){const T1=r2(P.casM1*P.minWage),T2=r2(P.casM2*P.minWage);SIM=[String(r2(T1-1)),String(T1),String(r2(T2-1)),String(T2)]}render();return}
@@ -775,7 +971,7 @@ document.addEventListener('change',e=>{const t=e.target;
    setP(p,v);if(!['ok','src','date'].includes(f))Y.ok=false;return}
   setP(p,v)},'Setarea NU a fost salvată.')});
 document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){page=g.dataset.go;msg=null;scrollTo(0,0);render();return}
- const a=e.target.dataset.a;if(!a)return;
+ const a=e.target.dataset.a;if(!a)return;if(a.startsWith('lc_'))return creditAction(a.slice(3));
  if(a==='theme'){const nt=document.documentElement.dataset.t==='dark'?'light':'dark';await runUI(()=>{S.theme=nt},'Tema NU a fost salvată.')}
  if(a==='exp'){S.meta.backup=new Date().toISOString();await save();out=JSON.stringify(Object.assign({app:APP,exportedAt:S.meta.backup},S),null,1);dl(out,'bolt-backup-'+today()+'.json');render()}
  if(a==='prev'){out=(await ST.get(KEY+'_prev'))||'';dl(out,'bolt-copie-anterioara-'+today()+'.json');render()}
