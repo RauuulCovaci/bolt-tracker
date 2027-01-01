@@ -1,11 +1,15 @@
 <!DOCTYPE html>
 <html lang="ro" data-t="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iPPioHDBUTt0icI4HqSs+EmLInZlAXVbKqQBTtt7dIU='; script-src-attr 'none'; object-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bolt Tracker">
+<meta name="theme-color" content="#0f7a37">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Bolt Business Tracker 2027</title>
 <style>
@@ -26,27 +30,28 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 0}
 input,select,textarea{width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:16px inherit}
 input[type=checkbox]{width:auto;margin-right:8px}textarea{height:90px;font-size:12px}
 button{font:600 15px inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--cd);color:var(--tx);margin:6px 6px 0 0;cursor:pointer}
-button.p{background:var(--g);color:#000;border-color:var(--g)}button.d{color:var(--r);border-color:var(--r)}
+button.p{background:var(--g);color:#fff;border-color:var(--g)}:root[data-t=dark] button.p{color:#000}button.d{color:var(--r);border-color:var(--r)}
 .bn{margin:6px 16px;padding:10px 12px;border-radius:12px;background:var(--gs);color:var(--g);font-size:13px}
 .bn.warn{background:transparent;border:1px solid var(--w);color:var(--w)}.bn.bad{background:transparent;border:1px solid var(--r);color:var(--r)}
-.bn small{display:block;margin-top:4px;opacity:.85}
+.bn small{display:block;margin-top:4px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--bd);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 nav a{flex:1;text-align:center;font-size:12px;color:var(--mu);padding:8px 2px;border-radius:10px}
 nav a.on{color:var(--g);font-weight:700}
 .row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}
 #m{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:20px;overflow:auto}#m>div{background:var(--bg);border:1px solid var(--bd);border-radius:18px;padding:18px;max-width:420px;width:100%}
+#ana .grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px}#ana .v{font-size:clamp(16px,4.5vw,22px);overflow-wrap:anywhere}#ana small{font-size:12px;color:var(--mu)}#ana .row{gap:10px;overflow-wrap:anywhere}#ana .row b{text-align:right}#ana summary{cursor:pointer;font-weight:600}#ana input{min-width:0}#ana p{margin:6px 0}#ana .amodes{display:flex;flex-wrap:wrap}#ana button{padding:10px 9px}#ana .atrack{height:7px;background:var(--bd);overflow:hidden;border-radius:8px;margin:6px 0}#ana .atrack i{display:block;height:100%;border-radius:8px}
 </style></head><body>
 <header><h1>Bolt <b>Tracker</b> 2027</h1><button id="th" data-a="theme">Temă</button></header>
-<div id="bn"></div><main id="app"></main><nav id="nav"></nav><div id="m"></div>
+<div id="bn" role="status" aria-live="polite"></div><div id="sb"></div><main id="app"></main><nav id="nav"></nav><div id="m" aria-live="assertive"></div>
 <script>
-const APP='0.5.1',SCHEMA=7,KEY='bbt2027',$=s=>document.querySelector(s);
+const APP='1.0.0',SCHEMA=9,KEY='bbt2027',$=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fm=n=>new Intl.NumberFormat('ro-RO',{style:'currency',currency:'RON'}).format(n||0);
 const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0),pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const fdt=(i,z)=>i?new Date(i).toLocaleString('ro-RO',{dateStyle:'short',timeStyle:'short'}):z;
 /* Fără valori personale în cod: toate valorile pornesc de la zero și se introduc în Setări. */
-const DEF=()=>({v:SCHEMA,credit:null,theme:null,meta:{backup:null,saved:null,rev:0},shifts:[],exp:[],fiscal:DEFFISC(),s:{mT:0,aT:0,hrs:0,rph:0,acc:0,regime:'real',vatNormal:false,vatIntra:false,
+const DEF=()=>({v:SCHEMA,analysis:freshA(),recon:freshR(),credit:null,theme:null,meta:{backup:null,saved:null,rev:0},shifts:[],exp:[],fiscal:DEFFISC(),s:{mT:0,aT:0,hrs:0,rph:0,acc:0,regime:'real',vatNormal:false,vatIntra:false,
  loan:{bal:0,rate:0,inst:0,months:0},
  tax:['Plafon CAS (RON)','Plafon CASS (RON)','Cotă impozit pe venit (%)','Plafon înregistrare TVA (RON)'].map(n=>({n,v:'',src:'',d:'',ok:false}))}});
 const FPD=(w,src)=>({minWage:w,casRate:25,casM1:12,casM2:24,cassRate:10,cassMin:6,cassMax:72,taxRate:10,vatRate:null,vatThreshold:null,ok:false,src,date:''});
@@ -55,9 +60,29 @@ const DEFFISC=()=>({vat:{normal:'unknown',intra:'unknown'},years:{2026:FPD(4050,
 let S=DEF(),page='home',mode='none',out='',blocked=false,why='',vfail=false,conflict=false,recovered=null,lost=false,demoBusy=false,pers,hasPrev=false,q=Promise.resolve(),fs='real',fy=new Date().getFullYear(),fmo=new Date().getMonth()+1,formOpen=false,F={},editId=null,fid='',busy=false,msg=null,editSig,ISM=new Map(),lastRaw='',failState=null,eFormOpen=false,EF={},eEditId=null,eEditSig,efid='',ey=new Date().getFullYear(),eo=new Date().getMonth()+1,ec='',EIM=new Map(),BSX=new Set(),xy=new Date().getFullYear(),fv='dash',SIM=['','','',''],XF=null;
 
 /* ---- stocare (cu verificare prin recitire) ---- */
+const MAX_JSON=16000000, PACK='BBTgz1:';
+async function unpackLocal(raw){
+ if(!raw?.startsWith(PACK))return raw;
+ const reader=new Blob([b64d(raw.slice(PACK.length))]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+ const decoder=new TextDecoder('utf-8',{fatal:true});let text='';
+ for(;;){const {value,done}=await reader.read();if(done)break;text+=decoder.decode(value,{stream:true});
+  if(text.length>MAX_JSON){await reader.cancel();throw Error('Date locale prea mari')}}
+ return text+decoder.decode()
+}
+async function packLocal(raw){
+ if(raw.length>MAX_JSON-1024)throw Error('Limita pentru export JSON a fost depășită.');
+ if(raw.length<1000000||typeof CompressionStream!=='function'||typeof DecompressionStream!=='function')return raw;
+ const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+ const packed=PACK+b64e(new Uint8Array(await new Response(stream).arrayBuffer()));
+ return packed.length<raw.length?packed:raw
+}
 const ST={
- async get(k){if(mode==='claude'){try{return(await window.storage.get(k)).value}catch(e){if(e&&e.code==='read_failed')throw e;return null}}return localStorage.getItem(k)},
- async set(k,v){if(mode==='claude'){if(!(await window.storage.set(k,v)))throw 0}else localStorage.setItem(k,v)},
+ async get(k){if(mode==='claude'){try{return(await window.storage.get(k)).value}catch(e){if(e&&e.code==='read_failed')throw e;return null}}return unpackLocal(localStorage.getItem(k))},
+ async set(k,v){if(mode==='claude'){if(!(await window.storage.set(k,v)))throw 0}else {
+ const before=localStorage.getItem(k),packed=await packLocal(v);
+ if(localStorage.getItem(k)!==before)throw Error('Conflict de stocare');
+ localStorage.setItem(k,packed)
+ }},
  async del(k){try{if(mode==='claude')await window.storage.delete(k);else localStorage.removeItem(k)}catch(e){}}};
 function detect(){if(window.storage)return'claude';try{localStorage.setItem('_t','1');localStorage.removeItem('_t');return'local'}catch(e){return'none'}}
 const D=x=>{if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;const t=new Date(x+'T00:00:00');return t.getFullYear()==x.slice(0,4)&&t.getMonth()+1==+x.slice(5,7)&&t.getDate()==+x.slice(8)};
@@ -82,13 +107,13 @@ async function writeS(){failState=null;const pS=S.meta.saved,pR=S.meta.rev;let j
  try{if(mode==='none')throw 0;const cur=await ST.get(KEY);
   if(cur&&revOf(cur)!==pR){conflict=true;return failState='newer'}
   S.meta.saved=new Date().toISOString();S.meta.rev=pR+1;j=JSON.stringify(S);
-  await ST.set(KEY,j);if((await ST.get(KEY))!==j)throw 0;vfail=false;lastRaw=j;mark();return'ok'}
+  await ST.set(KEY,j);if((await ST.get(KEY))!==j)throw 0;vfail=false;lastRaw=j;mark();syTouch();return'ok'}
  catch(e){S.meta.saved=pS;S.meta.rev=pR;
   if(mode==='none'){vfail=true;return failState='none'}
   const st=await settle(j);
-  if(st==='ours'){const o=JSON.parse(j);S.meta.saved=o.meta.saved;S.meta.rev=o.meta.rev;vfail=false;lastRaw=j;mark();return'ok'}
+  if(st==='ours'){const o=JSON.parse(j);S.meta.saved=o.meta.saved;S.meta.rev=o.meta.rev;vfail=false;lastRaw=j;mark();syTouch();return'ok'}
   vfail=true;return failState=st}}
-const snap0=()=>JSON.stringify({shifts:S.shifts,exp:S.exp,s:S.s,theme:S.theme,fiscal:S.fiscal,credit:S.credit}),back=b=>{const o=JSON.parse(b);S.shifts=o.shifts;S.exp=o.exp;S.s=o.s;S.theme=o.theme;S.fiscal=o.fiscal;S.credit=o.credit};
+const snap0=()=>JSON.stringify({shifts:S.shifts,exp:S.exp,s:S.s,theme:S.theme,fiscal:S.fiscal,credit:S.credit,analysis:S.analysis,recon:S.recon}),back=b=>{const o=JSON.parse(b);S.shifts=o.shifts;S.exp=o.exp;S.s=o.s;S.theme=o.theme;S.fiscal=o.fiscal;S.credit=o.credit;S.analysis=o.analysis;S.recon=o.recon};
 function transact(mut){const p=q.then(()=>lock(()=>runTx(mut)));q=p.then(()=>{},()=>{});return p}
 async function runTx(mut){
  if(blocked)return{ok:false,state:'broken'};if(conflict)return{ok:false,state:'newer'};
@@ -101,7 +126,41 @@ async function snap(){try{if(mode==='none')return{ok:false};const r=await ST.get
  await ST.set(KEY+'_prev',r);if((await ST.get(KEY+'_prev'))!==r)return{ok:false};hasPrev=true;return{ok:true,raw:r}}catch(e){return{ok:false}}}
 function mark(){if(mode!=='local')return;try{let ok=false;try{ok=JSON.parse(localStorage.getItem(KEY+'_c')).s===1}catch(e){}if(!ok)localStorage.setItem(KEY+'_c',JSON.stringify({at:new Date().toISOString(),s:1}))}catch(e){}}
 const validRaw=x=>{try{return !!x&&!prep(JSON.parse(x)).errs.length}catch(e){return false}};
-function importApply(d){const p=q.then(()=>lock(()=>applyImp(d)));q=p.then(()=>{},()=>{});return p}
+function importApply(d,ack){const p=q.then(()=>lock(()=>applyImp(d,ack)));q=p.then(()=>{},()=>{});return p}
+// What an import would remove from the current state. Fiscal losses block the ordinary import.
+function importLoss(cur,d){
+ const L={years:[],plans:[],recs:0,books:0,targets:[],credit:0,shifts:0,exp:0,recon:0,fiscal:false};
+ if(!cur||typeof cur!=='object'||Array.isArray(cur)||!d)return L;
+ const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{},keys=x=>Object.keys(obj(x)),arr=a=>Array.isArray(a)?a:[];
+ const miss=(a,b)=>{const t=new Set(arr(b).map(x=>x&&x.id));return arr(a).filter(x=>x&&!t.has(x.id)).length};
+ const cf=obj(cur.fiscal),nf=obj(d.fiscal);
+ L.years=keys(cf.years).filter(y=>!(y in obj(nf.years)));
+ L.plans=keys(cf.plan).filter(y=>!(y in obj(nf.plan)));
+ L.recs=miss(cf.vatRecs,nf.vatRecs);
+ for(const y of keys(cf.plan)){const a=obj(cf.plan[y]),b=obj(obj(nf.plan)[y]);L.recs+=miss(a.adj,b.adj)+miss(a.amort,b.amort)}
+ const ca=obj(cur.analysis),na=obj(d.analysis);
+ L.books=keys(ca.books).filter(k=>!(k in obj(na.books))).length;
+ L.targets=['month','week'].filter(k=>ca[k]!=null&&na[k]==null);
+ if(cur.credit&&typeof cur.credit==='object')L.credit=d.credit?miss(cur.credit.log,d.credit.log):Math.max(1,arr(cur.credit.log).length);
+ L.shifts=miss(cur.shifts,d.shifts);L.exp=miss(cur.exp,d.exp);
+ const cr=obj(cur.recon),nr=obj(d.recon);for(const k of ['payouts','bank','stmts','sched','res'])L.recon+=miss(cr[k],nr[k]);
+ L.payments=miss(arr(cur.exp).filter(x=>x&&!x.demo&&x.type==='tax'),arr(d.exp).filter(x=>x&&!x.demo&&x.type==='tax'));
+ L.fiscal=L.payments>0||L.years.length>0||L.plans.length>0||L.recs>0||L.recon>0;
+ return L
+}
+function lossHtml(L){
+ const r=[];
+ if(L.years.length)r.push('ani fiscali: '+L.years.join(', '));
+ if(L.plans.length)r.push('planuri fiscale: '+L.plans.join(', '));
+ if(L.payments)r.push(L.payments+' plăți fiscale');
+ if(L.recs)r.push(L.recs+' înregistrări fiscale (TVA, ajustări, amortizări)');
+ if(L.recon)r.push(L.recon+' înregistrări de reconciliere (încasări, linii bancare, grafic, rezerve)');
+ if(L.books)r.push(L.books+' rezultate contabile introduse manual');
+ if(L.targets.length)r.push('obiective de analiză: '+L.targets.join(', '));
+ if(L.shifts||L.exp)r.push(L.shifts+' ture și '+L.exp+' cheltuieli');
+ if(L.credit)r.push(L.credit+' operațiuni sau registrul Credit');
+ return r.map(t=>'• '+esc(t)).join('<br>')
+}
 async function guardedWrite(j,orig){
  try{await ST.set(KEY,j);if((await ST.get(KEY))!==j)throw 0;lastRaw=j;return null}
  catch(e){let now,rd=true;try{now=(await ST.get(KEY))||null}catch(x){rd=false}
@@ -113,19 +172,23 @@ async function guardedWrite(j,orig){
    catch(x){blocked=true;why=W_UNV;return W_UNV}
    return'Salvarea a eșuat. Datele anterioare au fost restaurate și verificate.'}
   conflict=true;return'Altă filă a scris date mai noi în timpul operației. Acestea au fost păstrate, iar operația a fost anulată.'}}
-async function applyImp(d){
+async function applyImp(d,ack){
  try{
   if(mode==='none')return{ok:false,msg:'Salvarea nu este disponibilă în acest browser. Importul a fost oprit; nu s-a scris nimic.'};
   if(conflict)return{ok:false,msg:'Importul este blocat: a fost detectat un conflict cu altă filă. Reîncarcă pagina înainte de import. Nimic nu a fost suprascris.'};
   const cur=(await ST.get(KEY))||'',orig=cur||null;
   if(cur&&(blocked?validRaw(cur):revOf(cur)!==S.meta.rev)){conflict=true;return{ok:false,msg:'Importul a fost oprit: în stocare există date valide mai noi, modificate într-o altă filă. Reîncarcă pagina și reia importul. Nimic nu a fost suprascris.'}}
+  if(cur){let curS=null;try{curS=JSON.parse(cur)}catch(e){}
+   const loss=importLoss(curS,d);
+   if(loss.fiscal&&ack!==true)return{ok:false,loss,msg:'Importul ar elimina date fiscale existente. Folosește restaurarea intenționată, cu confirmare separată. Nimic nu a fost modificat.'}}
   if(cur){await ST.set(KEY+'_prev',cur);if((await ST.get(KEY+'_prev'))!==cur)return{ok:false,msg:'Copia de siguranță a datelor curente nu a putut fi verificată. Importul a fost oprit înainte de a scrie datele importate.'};hasPrev=true}
   d.meta.rev=(cur?revOf(cur):0)+1;d.meta.saved=new Date().toISOString();const j=JSON.stringify(d);
   const em=await guardedWrite(j,orig);if(em)return{ok:false,msg:em};
-  S=d;blocked=false;why='';conflict=false;lost=false;vfail=false;recovered=null;mark();return{ok:true}
+  S=d;blocked=false;why='';conflict=false;lost=false;vfail=false;recovered=null;mark();syTouch();return{ok:true}
  }catch(e){return{ok:false,msg:'Importul a fost oprit din cauza unei erori de stocare. Starea datelor din stocare nu a putut fi verificată: exportă un backup și reîncarcă pagina înainte de a continua.'}}}
 function resetApply(){const p=q.then(()=>lock(()=>applyReset()));q=p.then(()=>{},()=>{});return p}
 async function applyReset(){
+ if(SY||sySaved||syConnecting)return{ok:false,msg:'Dezactivează mai întâi sincronizarea.'};
  try{
   if(mode==='none')return{ok:false,msg:'Salvarea nu este disponibilă în acest browser. Resetarea a fost oprită; nu s-a scris nimic.'};
   if(conflict)return{ok:false,msg:'Resetarea este blocată: a fost detectat un conflict între file. Reîncarcă pagina înainte de resetare. Nimic nu a fost șters.'};
@@ -133,7 +196,7 @@ async function applyReset(){
   if(cur&&(blocked?validRaw(cur):revOf(cur)!==S.meta.rev)){conflict=true;return{ok:false,msg:'Resetarea a fost oprită: în stocare există date mai noi, modificate într-o altă filă. Reîncarcă pagina înainte de resetare. Nimic nu a fost șters.'}}
   const d=DEF();d.meta.rev=(cur?revOf(cur):0)+1;d.meta.saved=new Date().toISOString();const j=JSON.stringify(d);
   const em=await guardedWrite(j,orig);if(em)return{ok:false,msg:em};
-  S=d;blocked=false;why='';conflict=false;lost=false;vfail=false;recovered=null;out='';mark();
+  S=d;blocked=false;why='';conflict=false;lost=false;vfail=false;recovered=null;out='';mark();syTouch();
   let note='';try{await ST.del(KEY+'_prev');if(await ST.get(KEY+'_prev'))throw 0;hasPrev=false}catch(e){note='Datele au fost resetate, dar copia de siguranță anterioară nu a putut fi ștearsă.'}
   return{ok:true,note}
  }catch(e){return{ok:false,msg:'Resetarea a fost oprită din cauza unei erori de stocare. Starea datelor din stocare nu a putut fi verificată: exportă un backup și reîncarcă pagina înainte de a continua.'}}}
@@ -156,10 +219,12 @@ const chk=(l,p,v)=>`<label><input type="checkbox" data-p="${p}" ${v?'checked':''
 const dev=(t,d,n)=>`<h2>${t}</h2><div class="cd"><span class="tg dv">În dezvoltare</span><p style="margin-top:8px">${d}</p>${n!=null?`<p style="margin-top:8px">Înregistrări în memorie: ${n}</p>`:''}</div>`;
 function ask(msg,fn,word){const m=$('#m');m.style.display='flex';
  m.innerHTML=`<div><p style="color:var(--tx)">${msg}</p>${word?`<input id="cw" placeholder="Scrie: ${word}">`:''}<button class="p" id="ok">Confirmă</button><button id="no">Anulează</button></div>`;
- $('#no').onclick=()=>m.style.display='none';
- $('#ok').onclick=()=>{if(word&&$('#cw').value.trim().toUpperCase()!==word)return;m.style.display='none';fn()}}
+ m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');const back=document.activeElement,close=()=>{m.style.display='none';if(back&&back.focus&&document.contains(back))try{back.focus()}catch(e){}};
+ $('#no').onclick=close;
+ $('#ok').onclick=()=>{if(word&&$('#cw').value.trim().toUpperCase()!==word)return;close();fn()};
+ ($('#cw')||$('#no')).focus()}
 function setP(p,v){const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v}
-function dl(txt,name){try{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));l.download=name;l.click()}catch(x){}}
+function dl(txt,name){try{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),60000)}catch(x){}}
 
 /* ---- pagini ---- */
 // Credit • sume în bani în registru, rate și grafice
@@ -180,7 +245,7 @@ function ledgerL(c,strict=false){
 function validL(c){
  if(c===null)return true;
  try{
-  if(!c||!moneyL(c.start)||!c.start||!moneyL(c.inst)||!c.inst||![c.fee,c.flat,c.reserve,c.cost].every(moneyL)||![c.rate,c.penalty].every(x=>Number.isFinite(x)&&x>=0&&x<=100)||!Number.isInteger(c.term)||c.term<1||c.term>600||!Number.isInteger(c.offset)||c.offset<0||!D(c.date)||c.date<'1900-01-01'||c.date>'9900-12-31'||!Array.isArray(c.log)||c.log.length>10000)return false;
+  if(!c||Object.keys(c).some(k=>!'start rate inst term date fee flat penalty reserve cost offset log'.split(' ').includes(k))||c.log.some(x=>Object.keys(x).some(k=>!'id date kind p i f bank'.split(' ').includes(k)))||!moneyL(c.start)||!c.start||!moneyL(c.inst)||!c.inst||![c.fee,c.flat,c.reserve,c.cost].every(moneyL)||![c.rate,c.penalty].every(x=>Number.isFinite(x)&&x>=0&&x<=100)||!Number.isInteger(c.term)||c.term<1||c.term>600||!Number.isInteger(c.offset)||c.offset<0||!D(c.date)||c.date<'1900-01-01'||c.date>'9900-12-31'||!Array.isArray(c.log)||c.log.length>10000)return false;
   const L=ledgerL(c,true);return c.offset<=L.k&&c.term+c.offset<=10600
  }catch(e){return false}
 }
@@ -191,12 +256,12 @@ function annuityL(b,r,n){
 }
 function scheduleL(c,L,extra=0,lower=false,goal=0){
  if(!moneyL(extra)||extra>L.b)throw Error('Suma depășește soldul.');
- let b=L.b-extra,rows=[],interest=0,fee=extra?c.flat+Math.round(extra*c.penalty/100):0,upfront=fee;
+ let b=L.b-extra,rows=[],interest=0,fee=extra?c.flat+roundedRate(extra,c.penalty):0,upfront=fee;
  if(!b)return {rows,interest,fee,upfront,end:today(),inst:0,balloon:0};
  let n=goal||L.term;if(n<1||n>600)throw Error('Actualizează perioada rămasă.');
  let inst=goal||lower?annuityL(b,c.rate,n):c.inst,balloon=0;
  for(let m=0;m<n&&b;m++){
-  const i=Math.round(b*c.rate/1200);
+  const i=roundedRate(b,c.rate,1200);
   if(inst<=i&&m<n-1)throw Error('Rata nu acoperă dobânda. Verifică datele contractului.');
   let p=m===n-1?b:Math.min(b,inst-i);
   if(m===n-1)balloon=Math.max(0,p+i-inst);
@@ -288,10 +353,214 @@ async function creditAction(a){
  if(x.p>L.b||!bank&&(!x.p&&!x.i&&!x.f||x.kind==='extra'&&!x.p))throw Error('Verifică plata. Principalul nu poate depăși soldul, iar anticiparea cere principal pozitiv.');
  if(bank&&x.bank===L.b)throw Error('Soldul coincide deja cu extrasul.');
  const next={...c,log:[...c.log,x]};
- ask(bank?'Sold nou '+cashL(x.bank)+'. Ajustare fără plată de '+cashL(x.bank-L.b)+'. Confirmi?':'Înregistrezi '+cashL(x.p+x.i+x.f)+'? Sold după plată '+cashL(L.b-x.p)+'.',()=>save(next))
+ const ovc=bank?[]:overlapsCredit(x,S.exp);
+ ask(bank?'Sold nou '+cashL(x.bank)+'. Ajustare fără plată de '+cashL(x.bank-L.b)+'. Confirmi?':'Înregistrezi '+cashL(x.p+x.i+x.f)+'? Sold după plată '+cashL(L.b-x.p)+'.'+(ovc.length?'<br><b>Posibilă dublare:</b><br>'+ovc.map(esc).join('<br>')+'<br>Dacă este aceeași plată, ar fi numărată de două ori în cash flow. Nu se elimină nimic automat.':''),()=>save(next))
  }catch(e){ask(esc(e.message),()=>{})}
 }
 document.addEventListener('input',e=>{if(e.target.id==='lc_extra')$('#lc_out').innerHTML=''})
+
+// Analiză • perioade calendaristice locale reprezentate ca zile UTC
+function freshA(){return {month:null,week:null,drop:10,rise:10,risk:5,plans:{},books:{}}}
+const dayMS=86400000,dayA=d=>Date.parse(d+'T00:00:00Z')/dayMS,isoA=n=>new Date(n*dayMS).toISOString().slice(0,10),moveA=(d,n)=>isoA(dayA(d)+n);
+function periodA(mode,date,now=today()){
+ const y=+date.slice(0,4),m=+date.slice(5,7);
+ let start=date,end=date;
+ if(mode==='week'){start=moveA(date,-((dayA(date)+3)%7));end=moveA(start,6)}
+ if(mode==='month'){start=date.slice(0,7)+'-01';end=isoA(Date.UTC(y,m,0)/dayMS)}
+ if(mode==='year'){start=y+'-01-01';end=y+'-12-31'}
+ return {start,end,to:end>now?now:end}
+}
+function previousA(mode,p){
+ const q=periodA(mode,moveA(p.start,-1),p.start);
+ if(p.to<p.end){
+  if(mode==='year'){
+   const month=q.start.slice(0,4)+p.to.slice(4,7),limit=month+p.to.slice(7);
+   q.to=D(limit)?limit:month+'-28'
+  }else{const limit=moveA(q.start,dayA(p.to)-dayA(p.start));if(limit<q.end)q.to=limit}
+ }
+ return q
+}
+const inA=(x,p)=>x.date>=p.start&&x.date<=p.to,rangeA=p=>dateL(p.start)+(p.start===p.to?'':' – '+dateL(p.to)),keyA=p=>p.start+'_'+p.to;
+function timesA(x){
+ if(x.startTime==null&&x.endTime==null)return true;
+ const ok=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t),minute=t=>60*Number(t.slice(0,2))+Number(t.slice(3));
+ if(!ok(x.startTime)||!ok(x.endTime))return false;
+ const mins=(minute(x.endTime)-minute(x.startTime)+1440)%1440;
+ return mins>0&&x.h*60<=mins+0.31
+}
+function validA(v){
+ const obj=x=>x&&typeof x==='object'&&!Array.isArray(x),amt=x=>Number.isFinite(x)&&Math.abs(x)<=1e9&&DEC(x);
+ if(!obj(v)||Object.keys(v).some(k=>!Object.hasOwn(freshA(),k))||!obj(v.plans)||!obj(v.books))return false;
+ for(const k of ['week','month'])if(v[k]!==null&&!(amt(v[k])&&v[k]>0))return false;
+ for(const k of ['drop','rise','risk'])if(!amt(v[k])||v[k]<0||v[k]>100)return false;
+ for(const [k,x] of Object.entries(v.plans))if(!/^(week|month|mdays|wdays)_/.test(k)||!D(k.split('_').slice(1).join('_'))||!Number.isInteger(x)||x<0||x>(/days_/.test(k)?366:1000))return false;
+ for(const [k,x] of Object.entries(v.books)){const [a,b]=k.split('_');if(k!==a+'_'+b||!D(a)||!D(b)||b<a||!amt(x))return false}
+ return true
+}
+function sourceA(){
+ const shifts=S.shifts.filter(x=>!x.demo),expenses=S.exp.filter(x=>!x.demo),bad=shiftIssues(shifts),invalid=[],sh=[],ex=[];
+ for(const x of shifts)(bad.has(x.id)||!timesA(x)?invalid:sh).push(x);
+ for(const x of expenses)(expRules(x).length?invalid:ex).push(x);
+ return {sh,ex,invalid,credit:S.credit?ledgerL(S.credit).rows:[]}
+}
+function metricsA(src,p){
+ const take=a=>a.filter(x=>inA(x,p)),sh=take(src.sh),ex=take(src.ex),pay=take(src.credit).filter(x=>x.kind!=='bank'),op=ex.filter(x=>x.type==='op');
+ const has=sh.length>0,active=has||op.length>0,flow=has||ex.length>0||pay.length>0;
+ const rev=r2(sum(sh,netOf)),cost=r2(sum(op,x=>x.paid)),profit=r2(rev-cost),hs=r2(sum(sh,x=>x.h)),h=r2(sum(src.sh,x=>sum(splitH(x).filter(q=>q.date>=p.start&&q.date<=p.to),q=>q.h))),km=r2(sum(sh,x=>x.km)),rides=sum(sh,x=>x.rides);
+ const paid=k=>r2(sum(ex.filter(x=>x.type===k),x=>x.paid)),tax=paid('tax'),assets=paid('asset'),debt=k=>sum(pay,x=>x[k])/100,principal=debt('p'),interest=debt('i'),fees=debt('f');
+ return {sh,op,ex,invalid:take(src.invalid).length,active,flow,n:sh.length,rev:has?rev:null,cost:active?cost:null,profit:active?profit:null,margin:rev>0?100*profit/rev:null,
+ h:has||h>0?h:null,hs:has?hs:null,km:has?km:null,rides:has?rides:null,ph:ratio(profit,hs),pk:ratio(profit,km),pr:ratio(profit,rides),rh:ratio(rev,hs),rk:ratio(rev,km),nh:ratio(rides,hs),ck:ratio(cost,km),ch:ratio(cost,hs),
+ tax,assets,principal,interest,fees,cash:flow?r2(profit-tax-assets-principal-interest-fees):null}
+}
+function deltaA(a,b){return a==null||b==null||b===0?null:100*(a-b)/Math.abs(b)}
+// Totals and daily averages are separate when the two periods have different lengths.
+const EXT=new Set(['rev','cost','profit','cash','h','km','rides','tax','assets','principal','interest','fees']);
+function varA(a,b,dp,dq){const t=deltaA(a,b);if(dp==null||dq==null||dp===dq)return{t,d:t,same:true};return{t,d:a==null||b==null?null:deltaA(a/dp,b/dq),same:false}}
+const spanA=p=>dayA(p.to)-dayA(p.start)+1
+function goalA(src,mode,now=today()){
+ const p=periodA(mode,now,now),m=metricsA(src,p),target=S.analysis[mode],plan=S.analysis.plans[mode+'_'+now],pd=S.analysis.plans[(mode==='month'?'mdays':'wdays')+'_'+now],days=dayA(p.to)-dayA(p.start)+1,length=dayA(p.end)-dayA(p.start)+1;
+ const left=target&&m.rev!=null?Math.max(0,r2(target-m.rev)):null,worked=new Set(m.sh.map(x=>x.date)).size;
+ const forecast=m.rev!=null&&days>=3&&worked>=2&&!m.invalid?r2(m.rev*length/days):null;
+ const forecastW=m.rev!=null&&worked>=2&&!m.invalid&&pd!=null?r2(m.rev/worked*(worked+pd)):null;
+ const short=f=>!!target&&f!=null&&f<target&&100*(target-f)/target>=S.analysis.risk;
+ return {p,m,target,plan,pd,worked,days,length,left,forecast,forecastW,per:left===0?0:left!=null&&plan>0?Math.ceil(left*100/plan-1e-8)/100:null,progress:target&&m.rev!=null?100*m.rev/target:null,risk:short(forecast),riskW:short(forecastW)}
+}
+const showA=(v,fmt=fm)=>v==null?'—':fmt(v),pctA=x=>f1(x)+'%',barA=(v,color='var(--g)')=>'<div class="atrack"><i style="width:'+Math.min(100,Math.max(0,v))+'%;background:'+color+'"></i></div>';
+function chipA(v,low=false){
+ return v==null?'<small>—</small>':'<small style="color:'+(v===0?'var(--mu)':(v>0)!==low?'var(--g)':'var(--r)')+'">'+(v>0?'+':'')+pctA(v)+'</small>'
+}
+function changeA(a,b,low=false){return chipA(deltaA(a,b),low)}
+function cmpA(k,m,b,low=false){
+ if(!EXT.has(k)||m.d==null||b.d==null||m.d===b.d)return changeA(m[k],b[k],low);
+ const v=varA(m[k],b[k],m.d,b.d);
+ return '<div>Total '+chipA(v.t,low)+'</div><div>Medie/zi '+chipA(v.d,low)+'</div>'
+}
+function goalCardA(g,label){
+ return '<div class="cd"><b>'+label+'</b><p>'+rangeA(g.p)+'</p>'+(g.target?rw('Venit / obiectiv',showA(g.m.rev)+' / '+fm(g.target))+(g.progress==null?'<p>Nu există ture valide pentru calcul.</p>':barA(g.progress)+rw('Progres',pctA(g.progress))+rw('Rămas',fm(g.left))+rw('Necesar / tură',showA(g.per))+(g.left&& !g.plan?'<p>Completează numărul de ture rămase pentru azi și zilele următoare.</p>':'')):'<p>Setează un obiectiv de venit după comision.</p>')+
+ rw('Prognoză calendaristică',showA(g.forecast))+'<span class="tg es">Estimare</span> '+(g.risk?'<span class="mu">Risc de neatingere</span>':'')+(g.forecast==null?'<p>Necesită minimum trei zile calendaristice, două zile cu ture și date valide.</p>':'<p>Ipoteză: venitul mediu pe zi calendaristică ('+showA(g.m.rev/g.days)+') continuă în toate cele '+g.length+' zile ale perioadei, inclusiv în zilele nelucrate.</p>')+
+ rw('Prognoză pe zile lucrate',showA(g.forecastW))+'<span class="tg es">Estimare</span> '+(g.riskW?'<span class="mu">Risc de neatingere</span>':'')+(g.forecastW==null?'<p>Necesită zilele de lucru rămase, minimum două zile lucrate cu ture valide și fără înregistrări nevalide.</p>':'<p>Ipoteză: '+showA(g.m.rev/g.worked)+' pe zi lucrată × ('+g.worked+' zile lucrate + '+g.pd+' planificate) zile de lucru.</p>')+'</div>'
+}
+function timeA(sh){
+ const groups=new Map();
+ for(const x of sh)if(x.startTime&&timesA(x)){
+  const hour=+x.startTime.slice(0,2),k=hour-hour%4;
+  if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)
+ }
+ const rows=[...groups].filter(([,a])=>a.length>=3&&new Set(a.map(x=>x.date)).size>=2).sort((a,b)=>a[0]-b[0]);
+ return '<div class="cd"><b>Venit/oră după ora începerii</b>'+(rows.length?rows.map(([k,a])=>rw(pad(k)+':00–'+pad(k+4)+':00 · '+a.length+' ture',fm(sum(a,netOf)/sum(a,x=>x.h)))).join(''):'<p>Date insuficiente. Completează începutul și sfârșitul turelor.</p>')+'<p>Minimum 3 ture pe cel puțin 2 zile în fiecare interval. Tura întreagă aparține grupei de start.</p></div>'
+}
+function taxesA(src,y){
+ const p={start:y+'-01-01',to:y+'-12-31'},P=S.fiscal.years[y],pl=planOf(y);
+ let note='Estimare anuală '+y+' · CAS, CASS și impozit',v=null;
+ if(!paramsOk(P)||S.s.regime!=='real'||src.invalid.some(x=>inA(x,p))||(!src.sh.some(x=>inA(x,p))&&!(pl.revMode==='acc'&&pl.accRev!=null)))note+=' · date insuficiente sau nevalide';
+ else{
+  const d=fiscData(y),r=fiscSum(d);
+  if(d.accMissing||d.commMissing||d.commUnk||pl.revMode==='acc'&&pl.accBasis==='unknown')note+=' · reconciliere necesară';
+  else{v=r.total;if(fiscFlags(d,r).length)note+=' · provizoriu sau incomplet'}
+ }
+ return '<div class="cd"><span class="tg es">Estimare fiscală</span>'+rw('Obligații anuale',showA(v))+'<p>'+note+'. Din flux se scad doar plățile efective. Vezi Taxe pentru detalii.</p></div>'
+}
+function seriesA(m,p,byDay=false){
+ const map=new Map(),monthly=!byDay&&dayA(p.to)-dayA(p.start)>60;
+ const point=date=>{const key=monthly?date.slice(0,7):date;if(!map.has(key))map.set(key,{date:key,r:0,c:0});return map.get(key)};
+ for(const x of m.sh)point(x.date).r+=netOf(x);
+ for(const x of m.op)point(x.date).c+=x.paid;
+ return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>({...x,r:r2(x.r),c:r2(x.c),p:r2(x.r-x.c),label:monthly?x.date.slice(5)+'/'+x.date.slice(0,4):dateL(x.date).slice(0,5)}))
+}
+function chartA(title,a,keys,labels,line=false){
+ if(!a.length)return '<div class="cd"><b>'+title+'</b><p>Nu există înregistrări în interval.</p></div>';
+ const vals=a.flatMap(x=>keys.map(k=>x[k])),min=vals.reduce((u,v)=>Math.min(u,v)),max=vals.reduce((u,v)=>Math.max(u,v)),lo=line?min:Math.min(0,min),hi=Math.max(0,max),w=Math.max(288,Math.min(a.length,65)*16),step=(w-16)/a.length;
+ const Y=v=>104-90*(v-lo)/(hi-lo||1),X=i=>8+(i+.5)*step,colors=['var(--g)','var(--w)'];
+ let svg='<svg aria-label="'+title+'" role="img" viewBox="0 0 '+w+' 130" style="display:block;width:100%;min-width:'+w+'px"><path d="M4 '+Y(line?lo:0)+'H'+(w-4)+'" stroke="var(--bd)"/>';
+ if(line)svg+='<polyline stroke="var(--g)" stroke-width="2.4" fill="none" points="'+a.map((x,i)=>X(i)+','+Y(x.b)).join(' ')+'"/>';
+ a.forEach((v,i)=>{
+  keys.forEach((k,j)=>{const x=X(i),y=Y(v[k]),width=Math.min(24,step*.78/keys.length);
+   svg+=(line?'<circle cx="'+x+'" cy="'+y+'" r="3" fill="var(--g)">':'<rect x="'+(x+(j-keys.length/2)*width)+'" y="'+Math.min(y,Y(0))+'" width="'+(width*.88)+'" height="'+Math.abs(Y(0)-y)+'" rx="1.5" fill="'+(v[k]<0?'var(--r)':colors[j])+'">')+'<title>'+esc(v.label)+' · '+fm(v[k])+'</title>'+(line?'</circle>':'</rect>')
+  });
+  if(i%Math.ceil(54/step)===0)svg+='<text x="'+Math.min(w-25,Math.max(24,X(i)))+'" y="122" font-size="11" fill="var(--mu)" text-anchor="middle">'+esc(v.label)+'</text>'
+ });
+ return '<div class="cd"><b>'+title+'</b><p>'+labels.map((l,i)=>'<span style="color:'+colors[i]+'">●</span> '+l).join(' · ')+'</p><div style="overflow:auto">'+svg+'</svg></div><p>Min. '+fm(min)+' · Max. '+fm(max)+'</p><details><summary>Valori în lei</summary>'+a.map(x=>rw(esc(x.label),keys.map(k=>f1(x[k])).join(' / '))).join('')+'</details></div>'
+}
+function chartsA(m,p,src){
+ const a=seriesA(m,p),cats=new Map();
+ for(const x of m.op)cats.set(x.cat,(cats.get(x.cat)||0)+x.paid);
+ const daily=seriesA(m,p,true).filter(x=>m.days.has(x.date)).sort((a,b)=>b.p-a.p||a.date.localeCompare(b.date));
+ const scale=daily.reduce((v,x)=>Math.max(v,Math.abs(x.p)),1);
+ const balances=new Map();
+ for(const x of src.credit)if(inA(x,p))balances.set(x.date,x.b/100);
+ const credits=[...balances].map(([d,b])=>({b,label:dateL(d).slice(0,5)}));
+ const rank=daily.map((x,i)=>'<div>'+rw((i+1)+'. '+dateL(x.date),fm(x.p))+barA(100*Math.abs(x.p)/scale,x.p<0?'var(--r)':'var(--g)')+'</div>');
+ return '<h2 id="jump_charts">Grafice și clasament</h2><p>Doar date înregistrate. Zilele fără date sunt omise. Graficul anual grupează lunar după primele 60 de zile. Roșu indică pierdere.</p>'+chartA('Venit și costuri operaționale',a,['r','c'],['Venit','Costuri'])+chartA('Evoluția profitului',a,['p'],['Profit operațional'])+
+ '<div class="cd"><b>Distribuția costurilor operaționale</b>'+([...cats].sort((a,b)=>b[1]-a[1]).map(([k,v])=>rw(esc(CATS[k]),fm(v)+' · '+pctA(100*v/m.cost))+barA(100*v/m.cost)).join('')||'<p>Nu sunt costuri operaționale înregistrate.</p>')+'</div>'+
+ '<div class="cd"><b>Zile după profit operațional</b><p>Costuri la data plății. Doar zile cu ture. Lungimea arată valoarea absolută.</p>'+(rank.slice(0,5).join('')||'<p>Nu există ture valide.</p>')+(rank.length>5?'<details><summary>Restul clasamentului</summary>'+rank.slice(5).join('')+'</details>':'')+'</div>'+
+ chartA('Soldul creditului',credits,['b'],['Ultimul sold din fiecare zi cu operațiuni, inclusiv reconcilieri'],true)
+}
+let modeA='month',dateA='';
+const modesA={day:'Zi',week:'Săptămână',month:'Lună',year:'An'};
+function alertsA(m,b,c){
+ const list=[],profit=deltaA(m.ph,b.ph),cost=deltaA(m.ck,b.ck),day=x=>x.cost==null?null:(x.d?x.cost/x.d:x.cost),total=deltaA(day(m),day(b));
+ if(m.invalid)list.push(m.invalid+' înregistrări nevalide excluse. Totalurile sunt parțiale.');
+ if(m.n&&m.sh.some(x=>!x.km||!x.rides))list.push('Unele ture au zero kilometri sau curse. Verifică totalurile înainte de a interpreta mediile.');
+ if(m.ov)list.push(m.ov+' cheltuieli cu posibile suprapuneri (aceeași sumă ca altă cheltuială sau ca o plată de credit). Verifică să nu fie dublate în cash flow.');
+ if(!m.n)list.push('Nu există ture reale valide în interval.');
+ else if(!m.op.length)list.push('Nicio cheltuială operațională înregistrată. Profitul poate fi supraestimat.');
+
+ if(!b.n||b.invalid)list.push('Perioada precedentă are date insuficiente sau incomplete.');
+ if(profit!=null&&profit<0&&-profit>=c.drop)list.push('Profitul pe oră a scăzut cu '+pctA(-profit)+'.');
+ if(cost!=null&&cost>0&&cost>=c.rise)list.push('Costul pe kilometru a crescut cu '+pctA(cost)+'.');
+ if(total!=null&&total>0&&total>=c.rise)list.push((m.d&&b.d&&m.d!==b.d?'Costurile operaționale medii pe zi':'Costurile operaționale')+' au crescut cu '+pctA(total)+'.');
+ return list
+}
+function panelA(){
+ const now=today(),date=dateA||now,p=periodA(modeA,date),q=previousA(modeA,p),src=sourceA(),m=metricsA(src,p),b=metricsA(src,q),c=S.analysis;
+ m.days=new Set(m.sh.map(x=>x.date));m.d=spanA(p);b.d=spanA(q);m.ov=ovCount(src,p);
+ const month=goalA(src,'month',now),week=goalA(src,'week',now),alerts=alertsA(m,b,c),book=c.books[keyA(p)];
+ if(month.risk)alerts.push('Risc de ratare a obiectivului lunar curent.');
+ if(week.risk)alerts.push('Risc de ratare a obiectivului săptămânal curent.');
+ const card=(k,l,fmt=fm,low=false)=>'<div class="cd"><div class="k">'+l+'</div><div class="v">'+showA(m[k],fmt)+'</div>'+cmpA(k,m,b,low)+'</div>';
+ const field=(k,l,v)=>'<label>'+l+'<input id="an_'+k+'" inputmode="decimal" value="'+esc(v??'')+'"></label>';
+ const grid=items=>'<div class="grid">'+items.map(args=>card(...args)).join('')+'</div>';
+ return '<section id="ana"><h2>Analiză <span class="tg re">Date reale</span></h2><div class="amodes">'+Object.entries(modesA).map(([k,l])=>'<button data-a="an_'+k+'" aria-pressed="'+(k===modeA)+'" class="'+(k===modeA?'p':'')+'">'+l+'</button>').join('')+'</div>'+
+ '<label>Data din perioada analizată<input id="an_date" type="date" min="2000-01-01" max="'+now+'" value="'+date+'"></label>'+
+ '<button data-a="an_prev" '+(q.start<'2000-01-01'?'disabled':'')+'>‹ Anterior</button><button data-a="an_today">Azi</button><button data-a="an_next" '+(p.end>=now?'disabled':'')+'>Următor ›</button>'+
+ '<div class="cd"><b>'+rangeA(p)+'</b><p>Comparat cu '+rangeA(q)+' ('+b.d+' zile față de '+m.d+' zile în perioada curentă). Când duratele diferă, variația totalurilor și cea a mediei pe zi calendaristică sunt afișate separat. Fără date demo. Procentele folosesc valoarea absolută a bazei. Linia indică date lipsă sau bază zero.</p></div>'+
+ grid([['rev','Venit după comision'],['cost','Costuri operaționale',fm,true],['profit','Profit operațional'],['margin','Marjă',pctA],['cash','Cash flow estimativ după plăți'],['ph','Profit / oră']])+
+ (alerts.length?'<div class="cd" style="border-color:var(--w)"><b>De verificat</b>'+alerts.map(t=>'<p>• '+t+'</p>').join('')+'</div>':'')+
+ '<div class="amodes"><button data-a="an_jump_ops">Activitate</button><button data-a="an_jump_goals">Obiective</button><button data-a="an_jump_charts">Grafice</button></div><h2>Rezultate financiare</h2><div class="cd">'+rw('Profit operațional',showA(m.profit))+rw('Profit contabil raportat',showA(book))+'<p>Introdu separat rezultatul din contabilitate pentru exact acest interval. Nu se deduce din fluxul de numerar.</p>'+field('book','Profit sau pierdere în lei',book)+'<button data-a="an_book">Salvează rezultatul contabil</button><p>Golește câmpul pentru a elimina valoarea.</p></div>'+
+ '<div class="cd"><b>Cash flow estimativ din înregistrări</b>'+[['Venit după comision',m.rev],['Costuri operaționale',m.cost],['Investiții',m.assets],['Taxe plătite, inclusiv TVA',m.tax],['Principal',m.principal],['Dobândă',m.interest],['Comisioane credit',m.fees],['Cash flow estimativ după plăți',m.cash]].map(([l,v])=>rw(l,showA(m.flow?v:null))).join('')+
+ '<p>Estimativ: data turei este folosită temporar ca dată a încasării. Banii pot intra în cont mai târziu, deci acesta nu este soldul bancar disponibil. Fără reconcilierea încasărilor bancare. Principalul, dobânda și comisioanele provin doar din registrul Credit. Nu le repeta în Cheltuieli. Reconcilierea soldului și simulările nu sunt plăți.</p></div>'+
+ [...new Set([+p.start.slice(0,4),+p.to.slice(0,4)])].map(y=>taxesA(src,y)).join('')+
+ '<h2 id="jump_ops">Activitate și eficiență</h2>'+grid([['h','Ore lucrate',f1],['km','Kilometri',f1],['rides','Curse',f1],['nh','Curse / oră',f1],['rh','Venit / oră'],['rk','Venit / km'],['ch','Cost / oră',fm,true],['ck','Cost / km',fm,true],['pk','Profit / km'],['pr','Profit / cursă']])+
+ '<p>Raport între totaluri pentru '+m.n+' ture valide. Zile cu activitate înregistrată: '+m.days.size+'. Orele turelor peste miezul nopții sunt împărțite între zile după interval (pauzele proporțional); venitul, kilometrii și cursele rămân la ziua de început. Indicatorii pe oră folosesc orele întregi ale turelor începute în interval, ca venitul și orele să aparțină aceleiași ture.</p>'+timeA(m.sh)+
+ '<h2 id="jump_goals">Obiective curente</h2><p>Independente de filtrul de sus. Prognoza calendaristică extinde ritmul mediu pe zile calendaristice, iar cea pe zile lucrate folosește zilele lucrate și cele planificate. Fiecare afișează ipoteza ei. Nu include venituri fictive în rezultatele efective.</p>'+
+ goalCardA(month,'Luna curentă')+goalCardA(week,'Săptămâna curentă')+
+ '<details class="cd" '+(!c.month&&!c.week?'open':'')+'><summary>Obiective și praguri</summary><p>Venit după comision, separat de ținta netă din Setări. Câmp gol pentru dezactivarea unui obiectiv.</p>'+
+ field('month','Obiectiv lunar (lei)',c.month)+field('week','Obiectiv săptămânal (lei)',c.week)+field('mp','Ture rămase luna aceasta',month.plan)+field('wp','Ture rămase săptămâna aceasta',week.plan)+field('mdp','Zile de lucru rămase luna aceasta (neînregistrate încă)',month.pd)+field('wdp','Zile de lucru rămase săptămâna aceasta (neînregistrate încă)',week.pd)+
+ '<p>Numărul de ture este o estimare pentru azi. Actualizează-l zilnic.</p>'+field('drop','Scădere profit/oră (%)',c.drop)+field('rise','Creștere costuri totale sau pe km (%)',c.rise)+field('risk','Deficit prognozat față de obiectiv (%)',c.risk)+buttonA()+'</details>'+
+ chartsA(m,p,src)+'</section>'
+}
+function buttonA(){return '<button class="p" data-a="an_save">Salvează obiectivele și pragurile</button>'}
+function actionA(k){
+ const now=today(),p=periodA(modeA,dateA||now);
+ if(k.startsWith('jump_'))return $('#'+k).scrollIntoView();
+ if(Object.prototype.hasOwnProperty.call(modesA,k))modeA=k;
+ else if(k==='prev')dateA=moveA(p.start,-1);
+ else if(k==='next')dateA=moveA(p.end,1);
+ else if(k==='today')dateA='';
+ else{
+  const c=JSON.parse(JSON.stringify(S.analysis)),read=k=>{const s=$('#an_'+k).value.trim();return s===''?null:numS(s)};
+  if(k==='book'){const v=read(k);if(v==null)delete c.books[keyA(p)];else c.books[keyA(p)]=v}
+  else{
+   for(const name of ['month','week','drop','rise','risk'])c[name]=read(name);
+   for(const name of ['month','week']){const v=read(name==='month'?'mp':'wp'),key=name+'_'+now;if(v===null)delete c.plans[key];else c.plans[key]=v}
+   for(const [name,f] of [['mdays','mdp'],['wdays','wdp']]){const v=read(f),key=name+'_'+now;if(v===null)delete c.plans[key];else c.plans[key]=v}
+  }
+  if(!validA(c))return ask('Verifică sumele cu cel mult două zecimale, obiectivele pozitive, turele întregi și pragurile între 0 și 100%.',()=>{});
+  return runUI(()=>{S.analysis=c},'Datele analizei nu au fost salvate.')
+ }
+ render()
+}
+document.addEventListener('change',e=>{if(e.target.id==='an_date'){const d=e.target.value;if(D(d)&&d>='2000-01-01'&&d<=today())dateA=d;render()}})
 
 function home(){
  const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1),s=S.s;
@@ -299,7 +568,7 @@ function home(){
  const rev=sum(ms,netOf),cost=sum(me,x=>x.paid),opc=sum(me.filter(x=>x.type==='op'),x=>x.paid),nu=me.filter(x=>x.type==='unclassified').length,h=sum(ms,x=>x.h),estA=s.hrs*s.rph;
  const old=!S.meta.backup||(Date.now()-new Date(S.meta.backup))>7*864e5;
  const demo=S.shifts.some(x=>x.demo)||S.exp.some(x=>x.demo);
- return (demo?'<div class="cd"><span class="tg dm">DEMO</span> <span class="mu">Date demonstrative active. Le poți șterge din Date și backup.</span>'+viewSel()+'</div>':'')+
+ return '<div class="cd"><button class="p" data-a="qShift">+ Tură</button><button class="p" data-a="qExp">+ Cheltuială</button></div>'+(demo?'<div class="cd"><span class="tg dm">DEMO</span> <span class="mu">Date demonstrative active. Le poți șterge din Date și backup.</span>'+viewSel()+'</div>':'')+
  (!s.hrs&&!s.rph&&!S.shifts.length?'<div class="cd"><b>Începe din Setări.</b><p>Aplicația nu conține valori financiare preîncărcate. Introdu țintele și parametrii tăi.</p></div>':'')+
  (old?'<div class="cd" style="border-color:var(--w)"><b>Fă un backup.</b><p>Ultimul backup generat: '+fdt(S.meta.backup,'niciunul')+'.</p></div>':'')+
  `<h2>Luna curentă</h2><div class="grid">${kpi('Venit după comision',fm(rev),tI,cI)}${kpi('Cheltuieli plătite',fm(cost),tI,cI)}
@@ -309,7 +578,7 @@ function home(){
  ${monthlyL(ym)}<h2>Estimări din setări</h2><div class="grid">${kpi('Venit anual estimat',fm(estA),'Estimat','es')}${kpi('Venit lunar estimat',fm(estA/12),'Estimat','es')}</div>
  <p style="margin-top:10px">Venit după comision = venitul Bolt după comision + bacșișuri și bonusuri adăugate separat; înainte de cheltuieli și taxe. Rata creditului nu este cheltuială și nu intră în profit.</p>`}
 
-function more(){return `<h2>Mai mult</h2><div class="cd">${[['loan','Credit',''],['an','Analiză','În dezvoltare'],['set','Setări',''],['data','Date și backup','']].map(a=>`<div class="row" data-go="${a[0]}"><b>${a[1]}</b><span class="mu">${a[2]||'›'}</span></div>`).join('')}</div><p>Versiune ${APP} · schema ${SCHEMA}</p>`}
+function more(){return `<h2>Mai mult</h2><div class="cd">${[['loan','Credit',''],['an','Analiză',''],['rec','Reconciliere',''],['sync','Sincronizare',SY?'activă':'oprită'],['set','Setări',''],['data','Date și backup','']].map(a=>`<div class="row" data-go="${a[0]}"><b>${a[1]}</b><span class="mu">${a[2]||'›'}</span></div>`).join('')}</div><p>Versiune ${APP} · schema ${SCHEMA}</p>`}
 
 function settings(){const s=S.s,l=s.loan,r=l.rate/1200,i=l.bal*r;
  let n='—';if(l.bal>0&&l.inst>0){if(l.inst>i)n=(r?-Math.log(1-r*l.bal/l.inst)/Math.log(1+r):l.bal/l.inst).toFixed(1)+' luni';else n='rata nu acoperă dobânda'}
@@ -322,15 +591,17 @@ function settings(){const s=S.s,l=s.loan,r=l.rate/1200,i=l.bal*r;
  ${sel('Regim PFA','s.regime',s.regime,[['real','Sistem real'],['norma','Normă de venit']])}
  ${sel('TVA normal (plătitor)','fiscal.vat.normal',S.fiscal.vat.normal,[['unknown','Necunoscut'],['yes','Da'],['no','Nu']])}${sel('TVA intracomunitar (înregistrat)','fiscal.vat.intra',S.fiscal.vat.intra,[['unknown','Necunoscut'],['yes','Da'],['no','Nu']])}</div>`}
 
+function storUse(){const n=(lastRaw||'').length,mb=n/1048576,hi=n>2.2e6;return '<div class="row"><span>Spațiu folosit în browser</span><span>'+(mb<0.1?'<0,1':mb.toFixed(1).replace('.',','))+' Mi caractere JSON înainte de comprimare</span></div>'+(hi?'<p style="color:var(--w)">Set mare de date. Fără comprimare, datele se apropie de limita browserului. Importul și migrările au nevoie de spațiu pentru o copie de siguranță. Exportă un backup JSON și păstrează-l în afara browserului.</p>':'')}
 function data(){const nd=S.shifts.filter(x=>x.demo).length+S.exp.filter(x=>x.demo).length;
  return `<h2>Date și backup</h2><div class="cd"><p>Ture: ${S.shifts.length} · Cheltuieli: ${S.exp.length} · Demo: ${nd}</p>${S.credit?rw('Credit · operațiuni',S.credit.log.length):''}
  <div class="row"><span>Ultima salvare verificată</span><span>${fdt(S.meta.saved,'niciuna')}</span></div>
  <div class="row"><span>Ultimul backup generat</span><span>${fdt(S.meta.backup,'niciunul')}</span></div>
  <div class="row"><span>Protecție contra ștergerii</span><span>${pers===undefined?'nesuportată / necunoscută':pers?'solicitată, acordată':'neacordată'}</span></div>
  <div class="row"><span>Versiune</span><span>${APP} · schema ${SCHEMA}</span></div>
- <p style="margin-top:10px">Salvarea în browser poate fi ștearsă de sistem sau de utilizator. Backup-ul JSON, păstrat în afara browserului (de ex. în iCloud Drive), este singura copie independentă. Mac-ul și iPhone-ul nu sincronizează date între ele.</p></div>
+ ${storUse()}
+ <p style="margin-top:10px">Salvarea în browser poate fi ștearsă de sistem sau de utilizator. Backup-ul JSON, păstrat în afara browserului (de ex. în iCloud Drive), este singura copie independentă. Dacă sincronizarea (Mai mult › Sincronizare) este oprită, Mac-ul și iPhone-ul nu schimbă date între ele.</p></div>
  <div class="cd"><button class="p" data-a="exp">Exportă backup JSON</button>${hasPrev?'<button data-a="prev">Exportă copia de siguranță anterioară</button>':''}
- <label>Text backup (copiază-l dacă descărcarea nu pornește, sau lipește aici pentru import)<textarea id="tx">${esc(out)}</textarea></label>
+ <label>Text backup (copiază-l dacă descărcarea nu pornește, sau lipește aici pentru import)<textarea id="tx" wrap="off" spellcheck="false">${esc(out)}</textarea></label>
  <button data-a="impt">Importă din text</button><label>Sau alege fișier<input type="file" id="fl" accept=".json,application/json"></label></div>
  <div class="cd"><b>Date demonstrative</b><p>Sunt marcate DEMO și pot fi șterse separat. Nu se pot încărca de două ori.</p><button data-a="demoOn">Adaugă demo</button><button data-a="demoOff">Șterge demo</button></div>
  <div class="cd"><b>Resetare</b><p>Șterge toate datele, setările și copia de siguranță anterioară.</p><button class="d" data-a="reset">Resetează tot</button></div>`}
@@ -338,15 +609,15 @@ function data(){const nd=S.shifts.filter(x=>x.demo).length+S.exp.filter(x=>x.dem
 const pages={home,shifts:shiftsPg,
  exp:expPg,
  tax:fiscPg,more,loan:loanPage,
- an:()=>dev('Analiză','Trenduri, cost pe km și realizarea țintelor vor fi adăugate ulterior.'),set:settings,data};
+ an:panelA,rec:recPg,sync:syncPg,set:settings,data};
 const tabs=[['home','Acasă'],['shifts','Ture'],['exp','Cheltuieli'],['tax','Taxe'],['more','Mai mult']];
 function render(){const y=scrollY;if(formOpen&&page==='shifts'&&$('#sf'))readForm();if(eFormOpen&&page==='exp'&&$('#ef'))readEForm();if(XF&&page==='tax'&&$('#xf'))readXForm();if(fs==='demo'&&!hasDemo())fs='real';
  document.documentElement.dataset.t=S.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
- const g=['loan','an','set','data'].includes(page)?'more':page;
- $('#nav').innerHTML=tabs.map(t=>`<a data-go="${t[0]}" class="${t[0]===g?'on':''}">${t[1]}</a>`).join('');
+ const g=['loan','an','rec','sync','set','data'].includes(page)?'more':page;
+ $('#nav').innerHTML=tabs.map(t=>`<a data-go="${t[0]}" role="button" tabindex="0"${t[0]===g?' aria-current="page"':''} class="${t[0]===g?'on':''}">${t[1]}</a>`).join('');
  $('#app').innerHTML=(g==='more'&&page!=='more'?'<button data-go="more">‹ Înapoi</button>':'')+pages[page]();
  const f=$('#fl');if(f)f.onchange=()=>{const r=new FileReader();r.onload=()=>doImport(r.result);if(f.files[0])r.readAsText(f.files[0])};
- if(formOpen&&page==='shifts'){toggleF();updatePreview()}if(eFormOpen&&page==='exp'){toggleE();updatePreviewE()}banner();scrollTo(0,y)}
+ if(formOpen&&page==='shifts'){toggleF();updatePreview()}if(eFormOpen&&page==='exp'){toggleE();updatePreviewE()}banner();syBadge();scrollTo(0,y)}
 
 /* ---- migrare + validare completă (reconstruiește datele din câmpuri cunoscute) ---- */
 const MIG={1:o=>{const s=o.s;if(!s||typeof s!=='object'||Array.isArray(s))throw 0;if('vat' in s){s.vatNormal=s.vat==='normal';s.vatIntra=s.vat==='intra';delete s.vat}
@@ -362,7 +633,7 @@ const MIG={1:o=>{const s=o.s;if(!s||typeof s!=='object'||Array.isArray(s))throw 
   const f=o.fiscal;if(f&&typeof f==='object'&&!Array.isArray(f)){
    if(Array.isArray(f.vatRecs))f.vatRecs=f.vatRecs.map(r=>r&&typeof r==='object'&&!Array.isArray(r)?Object.assign({recov:'unknown'},r):r);
    if(f.plan&&typeof f.plan==='object'&&!Array.isArray(f.plan))for(const k of Object.keys(f.plan)){const p=f.plan[k];if(p&&typeof p==='object'&&!Array.isArray(p))f.plan[k]=Object.assign({accComm:null,accCommDed:'unknown'},p,{accBasis:p.accRev!=null?'unknown':'net'})}}
-  o.v=6},6:o=>{o.credit=null;o.v=7}};
+  o.v=6},6:o=>{o.credit=null;o.v=7},7:o=>{o.analysis=freshA();o.v=8},8:o=>{o.recon=freshR();o.v=9}};
 function migrate(o){o=JSON.parse(JSON.stringify(o));while(o.v<SCHEMA){const f=MIG[o.v];if(!f)throw 0;f(o)}if(o.v!==SCHEMA)throw 0;return o}
 function prep(o){try{const r=prep0(o);if(!r.errs.length){const c=prep0(JSON.parse(JSON.stringify(r.d)));if(c.errs.length)return{errs:['Verificare internă eșuată: '+c.errs[0]]}}return r}catch(e){return{errs:['Structură invalidă sau incompletă.']}}}
 // Canonicalize on the migration copy only. Never repair the active state during import.
@@ -386,7 +657,8 @@ function validateIds(o,normalize){
  batch(o.shifts);batch(o.exp);
  batch(o.fiscal?.vatRecs??[]);
  for(const p of Object.values(o.fiscal?.plan??{})){batch(p.adj??[]);batch(p.amort??[])}
- if(o.credit)batch(o.credit.log,60)
+ if(o.credit)batch(o.credit.log,60);
+ if(o.recon)for(const k of RKEYS)batch(o.recon[k])
 }
 function complete7(o){
  const has=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
@@ -426,16 +698,42 @@ function complete7(o){
  }
 }
 
+// Fields that a migration would overwrite or drop must not exist in a backup that declares an older schema.
+function concord(o){
+ const has=(x,k)=>x!=null&&typeof x==='object'&&Object.prototype.hasOwnProperty.call(x,k),v=o.v,arr=a=>Array.isArray(a)?a:[];
+ const any=(a,ks)=>arr(a).some(x=>ks.some(k=>has(x,k)));
+ const f=o.fiscal&&typeof o.fiscal==='object'?o.fiscal:null,plans=f&&f.plan&&typeof f.plan==='object'?Object.values(f.plan):[];
+ if(v<9&&has(o,'recon'))return 'modulul Reconciliere există, dar schema declarată este '+v;
+ if(has(o,'app')){
+  const schemaFor={'0.1.1':2,'0.1.2':2,'0.2.0':3,'0.2.1':3,'0.3.1':4,'0.4.0':5,'0.4.1':6,'0.4.2':6,'0.5.0':7,'0.5.1':7,'0.6.0':8,'0.6.1':8,'0.7.0':8,'0.8.0':9,'0.9.0':9,'1.0.0':9};
+  if(typeof o.app!=='string'||(Object.hasOwn(schemaFor,o.app)&&schemaFor[o.app]!==v))return 'versiunea aplicației și schema diferă'
+ }
+ if(v===9&&Object.keys(o).some(k=>!Object.hasOwn(DEF(),k)&&!['app','exportedAt'].includes(k)))return 'modul necunoscut în schema 9';
+ if(v===5&&(!f||!Array.isArray(f.vatRecs)||!f.plan||!f.years||!f.vat))return 'structură fiscală lipsă';
+ if(v<8&&any(o.shifts,['startTime','endTime']))return 'ore din schema 8';
+ 
+ if(v<8&&has(o,'analysis'))return 'modulul Analiză există, dar schema declarată este '+v;
+ if(v<7&&has(o,'credit'))return 'modulul Credit există, dar schema declarată este '+v;
+ if(v<6&&any(plans,['accBasis']))return 'baza venitului contabil din schema 6 apare într-o schemă declarată '+v;
+ if(v<5&&(has(o,'fiscal')||any(o.exp,['taxKind','taxYear'])))return 'datele fiscale există, dar schema declarată este '+v;
+ if(v<4&&any(o.exp,['type','dedPct','supplier','doc']))return 'câmpuri de cheltuieli din schema 4 apar într-o schemă declarată '+v;
+ if(v<3&&any(o.shifts,['inc','base','note']))return 'câmpuri de ture din schema 3 apar într-o schemă declarată '+v;
+ return ''
+}
 function prep0(o){const E=[];
  if(!o||typeof o!=='object'||!Number.isInteger(o.v)||o.v<1)return{errs:['Versiunea schemei lipsește sau este invalidă.']};
  if(o.v>SCHEMA)return{errs:['Backup dintr-o versiune mai nouă a aplicației (schema '+o.v+').']};
+ const mismatch=concord(o);if(mismatch)return{errs:['Schema declarată nu corespunde conținutului: '+mismatch+'. Backupul a fost respins ca să nu se piardă date.']};
  const originalSchema=o.v;
  o=migrate(o);
- if(originalSchema>=6){try{checkFiscal(o.fiscal,originalSchema===7||o.app==="0.4.2")}catch(e){return{errs:['Secțiunea fiscală este incompletă sau invalidă. Folosește un backup integral.']}}}
+ if(originalSchema>=6){try{checkFiscal(o.fiscal,originalSchema>=7||o.app==="0.4.2")}catch(e){return{errs:['Secțiunea fiscală este incompletă sau invalidă. Folosește un backup integral.']}}}
  const d=DEF(),s=o.s;
- if(originalSchema===7)try{complete7(o)}catch(e){return{errs:['Schema 7 este incompletă sau invalidă. Folosește o copie integrală.']}}
+ if(originalSchema>=7)try{complete7(o)}catch(e){return{errs:['Structura backupului este incompletă sau invalidă. Folosește o copie integrală.']}}
  try{validateIds(o,true)}catch(e){return{errs:['Identificator lipsă, invalid sau duplicat. Verifică înregistrările din backup.']}}
  if(!validL(o.credit))return{errs:['Date de credit incomplete, duplicate sau sold neconcordant.']};
+ if(!validA(o.analysis))return{errs:['Date de analiză incomplete sau invalide.']};
+ if(!validR(o.recon))return{errs:['Date de reconciliere incomplete, duplicate sau invalide.']};
+ d.analysis=o.analysis;d.recon=o.recon;
  d.credit=o.credit;
  const N=(x,l,mx)=>{if(typeof x!=='number'||!isFinite(x)||x<0||x>(mx||1e9)){if(E.length<8)E.push(l+' invalid');return 0}return x};
  const T=(x,l)=>{if(x==null||x==='')return'';if(typeof x!=='string'||x.length>200){if(E.length<8)E.push(l+' invalid');return''}return x};
@@ -455,7 +753,8 @@ function prep0(o){const E=[];
   if(typeof x.id!=='string'||!x.id||x.id.length>40||ids.has(x.id)){E.push(l+' '+(i+1)+': id lipsă sau duplicat');return false}
   if(!D(x.date)){E.push(l+' '+(i+1)+': dată invalidă');return false}ids.add(x.id);return true};
  for(let i=0;i<o.shifts.length&&E.length<8;i++){const x=o.shifts[i];if(!ok(x,'Tură',i))continue;const L='Tură '+(i+1)+': ';
-  d.shifts.push({id:x.id,date:x.date,h:N(x.h,L+'ore'),km:N(x.km,L+'km'),rides:N(x.rides,L+'curse'),inc:N(x.inc,L+'venit'),base:['before','after'].includes(x.base)?x.base:(E.push(L+'tip venit invalid'),'after'),comm:N(x.comm,L+'comision'),tips:N(x.tips,L+'bacșiș'),bonus:N(x.bonus,L+'bonus'),note:x.note==null?'':(typeof x.note==='string'&&x.note.length<=5000?x.note:(E.push(L+'observații invalide'),'')),demo:B(x.demo)})}
+  if(!timesA(x)){E.push('Interval orar invalid.');continue}
+  d.shifts.push({...(x.startTime?{startTime:x.startTime,endTime:x.endTime}:{}),id:x.id,date:x.date,h:N(x.h,L+'ore'),km:N(x.km,L+'km'),rides:N(x.rides,L+'curse'),inc:N(x.inc,L+'venit'),base:['before','after'].includes(x.base)?x.base:(E.push(L+'tip venit invalid'),'after'),comm:N(x.comm,L+'comision'),tips:N(x.tips,L+'bacșiș'),bonus:N(x.bonus,L+'bonus'),note:x.note==null?'':(typeof x.note==='string'&&x.note.length<=5000?x.note:(E.push(L+'observații invalide'),'')),demo:B(x.demo)})}
  for(let i=0;i<o.exp.length&&E.length<8;i++){const x=o.exp[i];if(!ok(x,'Cheltuială',i))continue;const L='Cheltuială '+(i+1)+': ';
   const T2=(v,l)=>v==null?'':(typeof v==='string'&&v.length<=5000?v:(E.push(l+' invalid'),''));
   const tkk=x.taxKind==null?null:(['cas','cass','income','vat','other'].includes(x.taxKind)?x.taxKind:(E.push(L+'tip plată fiscală invalid'),null)),tky=x.taxYear==null?null:(Number.isInteger(x.taxYear)&&x.taxYear>=2000&&x.taxYear<=2100?x.taxYear:(E.push(L+'an fiscal invalid'),null)),tkp=x.taxPeriod==null?null:(typeof x.taxPeriod==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.taxPeriod)?x.taxPeriod:(E.push(L+'perioadă fiscală invalidă'),null));
@@ -470,12 +769,17 @@ function prep0(o){const E=[];
 async function doImport(txt){
  const bad=l=>ask('<b>Importul a fost respins. Nu s-a modificat nimic.</b><br>'+l.slice(0,6).map(esc).join('<br>'),()=>{});
  if(typeof txt!=='string'||!txt.trim())return bad(['Nu există conținut de importat.']);
- if(txt.length>5e6)return bad(['Fișier prea mare (peste 5 MB).']);
+ if(txt.length>MAX_JSON)return bad(['Fișier prea mare (peste 16 milioane de caractere).']);
  let o;try{o=JSON.parse(txt)}catch(e){return bad(['Fișierul nu este JSON valid.'])}
  const ov=o&&o.v,r=prep(o);if(r.errs.length)return bad(r.errs);
- const d=r.d,dm=d.shifts.filter(x=>x.demo).length+d.exp.filter(x=>x.demo).length;
- ask(`<b>Backup valid.</b><br>Credit importat ${d.credit?cashL(ledgerL(d.credit).b)+' · '+d.credit.log.length+' operațiuni':'absent'}${S.credit?' · Istoricul curent al creditului va fi înlocuit.':''}<br>Schema: ${ov}${ov<SCHEMA?' (va fi migrată la '+SCHEMA+')':''}<br>Ture: ${d.shifts.length} · Cheltuieli: ${d.exp.length} · Demo: ${dm}<br>Backup din: ${fdt(d.meta.backup,'necunoscut')}<br>${r.warn?'<b>Atenție:</b> '+r.warn+' înregistrări nu respectă regulile curente de validare. Se păstrează nemodificate, apar marcate „De verificat”, iar cele cu valori invalide sunt excluse din calcule.<br>':''}<br>Datele curente (${S.shifts.length} ture, ${S.exp.length} cheltuieli, plus setările) vor fi <b>suprascrise</b>. O copie de siguranță a stării actuale se păstrează automat.`,
-  async()=>{if(busy)return bad(['O altă operație este în curs. Încearcă din nou.']);busy=true;let r;try{r=await importApply(d)}finally{busy=false}render();if(!r.ok)bad([r.msg])})}
+ const previewRev=S.meta.rev,d=r.d,dm=d.shifts.filter(x=>x.demo).length+d.exp.filter(x=>x.demo).length;
+ const loss=importLoss(S,d),ovn=(ix=>d.exp.filter(x=>!x.demo&&overlapsOf(x,d.exp,d.credit,ix).length).length)(expIx(d.exp));
+ const run=ack=>async()=>{if(S.meta.rev!==previewRev)return bad(['Datele s-au schimbat. Reia importul.']);if(busy)return bad(['O altă operație este în curs. Încearcă din nou.']);busy=true;let r;try{r=await importApply(d,ack)}finally{busy=false}render();if(!r.ok)bad([r.msg])};
+ const extra=(ovn?'<b>Atenție:</b> '+ovn+' cheltuieli au posibile suprapuneri cu alte cheltuieli sau cu plăți de credit. Nu se elimină nimic automat; verifică după import.<br>':'')+(lossHtml(loss)&&!loss.fiscal?'<b>Vor dispărea din datele curente:</b><br>'+lossHtml(loss)+'<br>':'');
+ if(loss.fiscal)return ask('<b>Importul obișnuit este blocat.</b><br>Acest backup ar elimina date fiscale existente:<br>'+lossHtml(loss)+'<br><br>Dacă restaurezi intenționat un backup mai vechi, apasă Confirmă pentru pasul final. Starea curentă se salvează înainte într-o copie verificată. Dacă nu, apasă Anulează: nu se modifică nimic.',
+  ()=>ask('<b>Restaurare intenționată.</b><br>Datele fiscale listate vor fi eliminate din datele active. Copia anterioară păstrează doar o stare, deci exportă acum un backup al datelor curente dacă vrei să le poți recupera ulterior.<br>Scrie RESTAUREZ pentru a continua.',run(true),'RESTAUREZ'));
+ ask(`<b>Backup valid.</b><br>Credit importat ${d.credit?cashL(ledgerL(d.credit).b)+' · '+d.credit.log.length+' operațiuni':'absent'}${S.credit?' · Istoricul curent al creditului va fi înlocuit.':''}<br>Schema: ${ov}${ov<SCHEMA?' (va fi migrată la '+SCHEMA+')':''}<br>Ture: ${d.shifts.length} · Cheltuieli: ${d.exp.length} · Demo: ${dm}<br>Backup din: ${fdt(d.meta.backup,'necunoscut')}<br>${r.warn?'<b>Atenție:</b> '+r.warn+' înregistrări nu respectă regulile curente de validare. Se păstrează nemodificate, apar marcate „De verificat”, iar cele cu valori invalide sunt excluse din calcule.<br>':''}${extra}<br>Datele curente (${S.shifts.length} ture, ${S.exp.length} cheltuieli, plus setările) vor fi <b>suprascrise</b>. O copie de siguranță a stării actuale se păstrează automat.`,
+  run(false))}
 function demo(){if(demoBusy||busy)return;demoBusy=true;
  const d=new Date(),ym=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-';
  runUI(()=>{const dup=a=>a.some(x=>x.demo||/^demo-/.test(x.id));if(dup(S.shifts)||dup(S.exp))return'Datele demonstrative sunt deja încărcate. Șterge-le mai întâi dacă vrei să le reîncarci.';
@@ -490,7 +794,7 @@ const ratio=(a,b)=>b>0?a/b:null,rf=(v,f)=>v==null?'—':f(v),f1=n=>n.toLocaleStr
 const dmy=d=>d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
 const genId=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const newF=()=>({date:today(),h:'',km:'',rides:'',inc:'',base:'after',comm:'',extra:'incl',tips:'',bonus:'',note:''});
-const fS=x=>({date:x.date,h:String(x.h),km:String(x.km),rides:String(x.rides),inc:String(x.inc),base:x.base,comm:x.base==='before'?String(x.comm):'',extra:x.tips||x.bonus?'sep':'incl',tips:x.tips?String(x.tips):'',bonus:x.bonus?String(x.bonus):'',note:x.note||''});
+const fS=x=>({date:x.date,startTime:x.startTime,endTime:x.endTime,h:String(x.h),km:String(x.km),rides:String(x.rides),inc:String(x.inc),base:x.base,comm:x.base==='before'?String(x.comm):'',extra:x.tips||x.bonus?'sep':'incl',tips:x.tips?String(x.tips):'',bonus:x.bonus?String(x.bonus):'',note:x.note||''});
 const viewSel=()=>`<label>Afișare date<select data-g="fs">${[['real','Doar reale'],['demo','Doar demo'],['all','Toate']].map(a=>`<option value="${a[0]}" ${fs===a[0]?'selected':''}>${a[1]}</option>`).join('')}</select></label>`;
 const opt=(v,c,t)=>`<option value="${v}" ${v===c?'selected':''}>${t}</option>`;
 const fi=(l,k)=>`<label>${l}<input data-f="${k}" inputmode="decimal" placeholder="0" value="${esc(F[k]??'')}"></label>`;
@@ -514,6 +818,7 @@ function shiftsPg(){
  <div class="cd"><b>Totaluri și medii ponderate</b> <span class="tg ${BX?'es':'re'}">${BX?'Incomplet':'Realizat'}</span>${stats(L.filter(x=>!BSX.has(x.id)))}${BX?'<p>'+BX+' ture cu valori invalide sunt excluse din totaluri și medii.</p>':''}</div>
  ${L.length?L.slice(0,100).map(card).join('')+(L.length>100?'<p>Se afișează primele 100 din '+L.length+' ture.</p>':''):'<p style="margin-top:10px">Nu există ture pentru perioada și datele selectate.</p>'}`}
 function shiftForm(){return `<h2>${editId?'Editează tura':'Tură nouă'}</h2>${msgBox()}<div class="cd" id="sf"><label>Data<input type="date" data-f="date" max="${today()}" value="${esc(F.date)}"></label>
+ <details><summary>Interval orar opțional</summary><div class="grid"><label>Început<input type="time" data-f="startTime" value="${esc(F.startTime||'')}"></label><label>Sfârșit<input type="time" data-f="endTime" value="${esc(F.endTime||'')}"></label></div><p>Ora finală mai mică indică ziua următoare. Orele lucrate exclud pauzele.</p></details>
  ${fi('Ore lucrate','h')}${fi('Kilometri parcurși','km')}${fi('Număr de curse','rides')}${fi('Venit Bolt (RON)','inc')}
  <label>Venitul de mai sus este<select data-f="base">${opt('after',F.base,'După comision')}${opt('before',F.base,'Înainte de comision')}</select></label>
  <div id="fc">${fi('Comision Bolt (RON), obligatoriu','comm')}</div>
@@ -529,7 +834,7 @@ function updatePreview(){readForm();const g=k=>{const v=num(F[k]);return isFinit
 const DEC=v=>Math.abs(v*100-Math.round(v*100))<1e-6;
 function shiftRules(x,dayH,co){const M=[];
  if(!(x.h>0&&x.h<=24))M.push('Ore lucrate: între 0 (exclusiv) și 24');
- if(Math.round((dayH+x.h)*100)/100>24)M.push('Total ore în aceeași zi (în aceeași categorie, reale sau demo) depășește 24');
+ if(Math.round(dayH*100)/100>24)M.push('Total ore în aceeași zi (în aceeași categorie, reale sau demo) depășește 24');
  if(x.km>2000)M.push('Kilometri: maximum 2000');
  if(!Number.isInteger(x.rides)||x.rides>500)M.push('Curse: număr întreg, maximum 500');
  if(Math.max(x.inc,x.comm,x.tips,x.bonus)>1e5)M.push('Sumele (venit, comision, bacșiș, bonusuri): maximum 100.000');
@@ -538,9 +843,19 @@ function shiftRules(x,dayH,co){const M=[];
  if(x.base==='before'&&x.comm>x.inc)M.push('Comisionul nu poate depăși venitul');
  if(!co&&String(x.note||'').length>200)M.push('Observații: maximum 200 de caractere');
  return M}
-function shiftIssues(list){const day={},out=new Map(),K=x=>x.date+'|'+(x.demo?1:0);list.forEach(x=>{day[K(x)]=(day[K(x)]||0)+x.h});
- list.forEach(x=>{const m=shiftRules(x,day[K(x)]-x.h);if(m.length)out.set(x.id,m)});return out}
-const dayHours=(date,demo,id)=>S.shifts.filter(x=>x.date===date&&!!x.demo===!!demo&&x.id!==id).reduce((t,x)=>t+x.h,0);
+// Hours of a shift per calendar day. Only hours are split; revenue, km and rides stay on the start day (their timing is unknown).
+// Hours not worked (breaks) are spread in proportion to the interval, because their timing is unknown.
+function splitH(x){
+ if(!x||!x.startTime||x.endTime==null||!timesA(x))return[{date:x.date,h:x.h}];
+ const mi=t=>60*Number(t.slice(0,2))+Number(t.slice(3)),s0=mi(x.startTime),e0=mi(x.endTime);
+ if(e0>s0||e0===0)return[{date:x.date,h:x.h}];
+ const span=1440-s0+e0,h1=r2(x.h*(1440-s0)/span);
+ return[{date:x.date,h:h1},{date:moveA(x.date,1),h:r2(x.h-h1)}]
+}
+function hoursByDay(list,skipId){const t={};for(const x of list){if(x.id===skipId)continue;for(const q of splitH(x)){const k=q.date+'|'+(x.demo?1:0);t[k]=(t[k]||0)+q.h}}return t}
+// Highest daily load among the days a shift touches. add=true when t does not yet include x.
+const worstDay=(x,t,add)=>splitH(x).reduce((w,q)=>Math.max(w,(t[q.date+'|'+(x.demo?1:0)]||0)+(add?q.h:0)),0);
+function shiftIssues(list){const t=hoursByDay(list),out=new Map();list.forEach(x=>{const m=shiftRules(x,worstDay(x,t,false));if(m.length)out.set(x.id,m)});return out}
 function parseShift(f,id,demo){const E=[];
  const P=(k,l,opt)=>{const raw=String(f[k]==null?'':f[k]).trim();if(raw===''){if(!opt)E.push(l+': completează câmpul');return 0}const v=num(raw);if(!isFinite(v)){E.push(l+': format invalid');return 0}return v};
  if(!D(f.date))E.push('Data: invalidă');
@@ -549,7 +864,8 @@ function parseShift(f,id,demo){const E=[];
  if(!['incl','sep'].includes(f.extra))E.push('Opțiunea pentru bacșișuri și bonusuri este invalidă');
  const comm=f.base==='before'?P('comm','Comision Bolt'):0,tips=f.extra==='sep'?P('tips','Bacșiș',1):0,bonus=f.extra==='sep'?P('bonus','Bonusuri',1):0;
  const obj={id,date:f.date,h,km,rides,inc,base:f.base,comm,tips,bonus,note:String(f.note||'').trim(),demo:!!demo};
- if(!E.length)E.push(...shiftRules(obj,dayHours(f.date,demo,id)));
+ if(f.startTime||f.endTime){obj.startTime=f.startTime;obj.endTime=f.endTime;if(!timesA(obj))E.push('Completează ambele ore și verifică durata turei.')}
+ if(!E.length)E.push(...shiftRules(obj,worstDay(obj,hoursByDay(S.shifts,id),true)));
  return{E,obj}}
 async function persistRec(key,obj,editing,sig,Nm,after){if(busy)return false;busy=true;let r={ok:false,state:'abort',msg:'Eroare internă.'};
  try{r=await transact(()=>{const A=S[key],i=A.findIndex(x=>x.id===obj.id);
@@ -588,10 +904,9 @@ const TYPES={op:'Operațională',asset:'Investiție / achiziție de activ',tax:'
 const MON=['Toate lunile','Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
 const dedOk=v=>v===null||(typeof v==='number'&&isFinite(v)&&v>=0&&v<=100&&DEC(v));
 const dedBad=x=>!dedOk(x.dedPct==null?null:x.dedPct);
-const dedAmt=x=>Math.min(x.paid,Math.round(x.paid*x.dedPct)/100);
+const dedAmt=x=>Math.min(x.paid,Math.round(Math.round(x.paid*100)*Math.round(x.dedPct*100)/10000)/100);
 const expAmtBad=x=>!(x.paid>0&&x.paid<=1e6&&DEC(x.paid))||x.date>today()||x.date<'2000-01-01';
-function badShiftSet(){const day={},K=x=>x.date+'|'+(x.demo?1:0),o=new Set();S.shifts.forEach(x=>{day[K(x)]=(day[K(x)]||0)+x.h});
- S.shifts.forEach(x=>{if(shiftRules(x,day[K(x)]-x.h,true).length)o.add(x.id)});return o}
+function badShiftSet(){const t=hoursByDay(S.shifts),o=new Set();S.shifts.forEach(x=>{if(shiftRules(x,worstDay(x,t,false),true).length)o.add(x.id)});return o}
 function expRules(x){const M=[];
  if(!(x.paid>0&&x.paid<=1e6))M.push('Suma plătită: între 0 (exclusiv) și 1.000.000');
  if(!DEC(x.paid))M.push('Valorile au maximum 2 zecimale');
@@ -659,7 +974,7 @@ function expForm(){const f=EF;return `<h2>${eEditId?'Editează cheltuiala':'Chel
 function readEForm(){document.querySelectorAll('#ef [data-e]').forEach(el=>{EF[el.dataset.e]=el.value})}
 function toggleE(){const e=document.querySelector('#ef [data-e="ded"]'),ty=document.querySelector('#ef [data-e="type"]');$('#ecw').style.display=e&&e.value==='custom'?'':'none';$('#etx').style.display=ty&&ty.value==='tax'?'':'none';const tk=document.querySelector('#ef [data-e="taxKind"]'),isV=tk&&tk.value==='vat';$('#ety').style.display=isV?'none':'';$('#etp').style.display=isV?'':'none'}
 function updatePreviewE(){readEForm();const v=num(EF.paid),p=isFinite(v)?v:0;let dl;
- if(EF.ded==='unc')dl='neconfirmată';else{const pc=EF.ded==='custom'?num(EF.pct):+EF.ded;dl=isFinite(pc)?fm(Math.round(p*pc)/100)+' ('+f1(pc)+'%)':'—'}
+ if(EF.ded==='unc')dl='neconfirmată';else{const pc=EF.ded==='custom'?num(EF.pct):+EF.ded;dl=isFinite(pc)?fm(pctMoney(p,pc))+' ('+f1(pc)+'%)':'—'}
  $('#epv').innerHTML=`<div class="row"><span>Ieșire efectivă de bani</span><b>${fm(p)}</b></div><div class="row"><span>Sumă deductibilă</span><b>${dl}</b></div><p>Procentul este introdus de tine și este ilustrativ, nu o recomandare fiscală. Deductibilitatea nu reduce suma plătită.</p>`}
 function parseExp(f,id,demo){const E=[];
  const P=(k,l)=>{const raw=String(f[k]==null?'':f[k]).trim();if(raw===''){E.push(l+': completează câmpul');return 0}const v=num(raw);if(!isFinite(v)){E.push(l+': format invalid');return 0}return v};
@@ -672,16 +987,47 @@ function parseExp(f,id,demo){const E=[];
  if(f.type==='tax'){tk=f.taxKind;if(!['cas','cass','income','vat','other'].includes(tk)){E.push('Tip plată fiscală: alege CAS, CASS, impozit, TVA sau altă plată');tk=null}
   if(tk==='vat'){const pr=String(f.taxPeriod==null?'':f.taxPeriod).trim();if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(pr)||pr<'2000-01'||pr>today().slice(0,7))E.push('Perioada fiscală aferentă TVA: lună validă (AAAA-LL), nu în viitor');else{tp=pr;ty=+pr.slice(0,4)}}
   else{const yr=String(f.taxYear==null?'':f.taxYear).trim();if(yr!==''){const n=num(yr);if(!Number.isInteger(n)||n<2000||n>2100)E.push('Anul fiscal aferent: între 2000 și 2100');else ty=n}else if(['cas','cass','income'].includes(tk))E.push('Anul fiscal aferent: completează pentru CAS, CASS și impozit')}}
- const obj={id,date:f.date,cat:f.cat,paid,ded:dp==null?0:Math.round(paid*dp)/100,dedPct:dp,supplier:String(f.supplier||'').trim(),doc:String(f.doc||'').trim(),note:String(f.note||'').trim(),type:f.type,taxKind:tk,taxYear:ty,taxPeriod:tp,demo:!!demo};
+ const obj={id,date:f.date,cat:f.cat,paid,ded:dp==null?0:pctMoney(paid,dp),dedPct:dp,supplier:String(f.supplier||'').trim(),doc:String(f.doc||'').trim(),note:String(f.note||'').trim(),type:f.type,taxKind:tk,taxYear:ty,taxPeriod:tp,demo:!!demo};
  if(!E.length)E.push(...expRules(obj));
  return{E,obj}}
+const dayDiff=(a,b)=>Math.abs(dayA(a)-dayA(b));
+const TYPEL={op:'operațională',asset:'investiție',tax:'plată fiscală',unclassified:'neclasificată'};
+// Possible double entries. Never removed automatically: two real payments may have the same amount.
+function expIx(exp){const m=new Map();exp.forEach((y,i)=>{const k=dayA(y.date);let a=m.get(k);if(!a)m.set(k,a=[]);a.push([y,i])});return m}
+function overlapsOf(x,exp,credit,ix){
+ const out=[],c=Math.round(x.paid*100),k0=dayA(x.date),cand=[];
+ ix=ix||expIx(exp);for(let d=-3;d<=3;d++){const a=ix.get(k0+d);if(a)for(const e of a)cand.push(e)}
+ cand.sort((p,q)=>p[1]-q[1]);
+ for(const [y] of cand){
+  if(y.id===x.id||!!y.demo!==!!x.demo||y.paid!==x.paid||dayDiff(y.date,x.date)>3||y.type===x.type)continue;
+  out.push('Aceeași sumă ('+fm(x.paid)+') apare ca '+TYPEL[x.type]+' și ca '+TYPEL[y.type]+' ('+dateL(y.date)+'). Poate fi o dublare, de exemplu TVA introdus și ca cheltuială, și ca plată fiscală.')
+ }
+ if(!x.demo&&credit&&Array.isArray(credit.log))for(const e of credit.log){
+  if(e.kind==='bank'||dayDiff(e.date,x.date)>3)continue;
+  for(const [l,v] of [['totalul plății',e.p+e.i+e.f],['principalul',e.p],['dobânda',e.i]])
+   if(v>0&&v===c){out.push('Suma coincide cu '+l+' din registrul Credit ('+dateL(e.date)+'). Nu o repeta în Cheltuieli dacă este aceeași plată.');break}
+ }
+ return out
+}
+function overlapsCredit(e,exp){
+ const out=[];
+ for(const x of exp){
+  if(x.demo||dayDiff(e.date,x.date)>3)continue;const c=Math.round(x.paid*100);
+  for(const [l,v] of [['totalul plății',e.p+e.i+e.f],['principalul',e.p],['dobânda',e.i]])
+   if(v>0&&v===c){out.push('Cheltuiala din '+dateL(x.date)+' ('+fm(x.paid)+') are aceeași sumă ca '+l+' acestei plăți.');break}
+ }
+ return out
+}
+const ovCount=(src,p)=>{const ix=expIx(src.ex);return src.ex.filter(x=>inA(x,p)&&overlapsOf(x,src.ex,S.credit,ix).length>0).length};
 const eSig=x=>[x.date,x.cat,x.paid,x.type,String(x.supplier||'').toLowerCase(),String(x.doc||'').toLowerCase()].join('|');
 const eDup=(x,o)=>x.id!==o.id&&!!x.demo===!!o.demo&&(eSig(x)===eSig(o)||(o.doc&&o.supplier&&String(x.doc||'').toLowerCase()===o.doc.toLowerCase()&&String(x.supplier||'').toLowerCase()===o.supplier.toLowerCase()));
 function submitExp(){if(busy)return;readEForm();const old=eEditId&&S.exp.find(x=>x.id===eEditId);
  const r=parseExp(EF,efid,old?old.demo:false);
  if(r.E.length){$('#ee').innerHTML=r.E.slice(0,6).map(esc).join('<br>');return}
- if(S.exp.some(x=>eDup(x,r.obj)))ask('Există deja o cheltuială identică sau cu același furnizor și număr de document. Salvezi totuși?',()=>persistExp(r.obj,!!eEditId,eEditSig));
- else persistExp(r.obj,!!eEditId,eEditSig)}
+  const dup=S.exp.some(x=>eDup(x,r.obj)),ov=r.obj.demo?[]:overlapsOf(r.obj,S.exp,S.credit),go=()=>persistExp(r.obj,!!eEditId,eEditSig);
+ if(dup&&!ov.length)ask('Există deja o cheltuială identică sau cu același furnizor și număr de document. Salvezi totuși?',go);
+ else if(ov.length)ask((dup?'Există deja o cheltuială identică sau cu același furnizor și număr de document.<br>':'')+ov.map(esc).join('<br>')+'<br>Nu elimin nimic automat. Dacă sunt două plăți distincte, le poți păstra. Salvezi totuși?',go);
+ else go()}
 function expAct(a,id){
  if(a==='eNew'){EF=newE();eEditId=null;eEditSig=undefined;efid=genId();eFormOpen=true;msg=null;render();scrollTo(0,0)}
  else if(a==='eEdit'){const x=S.exp.find(y=>y.id===id);if(!x)return;EF=fE(x);eEditId=x.id;eEditSig=JSON.stringify(x);efid=x.id;eFormOpen=true;msg=null;render();scrollTo(0,0)}
@@ -757,17 +1103,26 @@ function prepFisc(f,E){
    d.vatRecs.push({id:x.id,month:typeof x.month==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.month)?x.month:(bad(L+'lună invalidă'),'2000-01'),supplier:st(x.supplier,L+'furnizor',200),country:st(x.country,L+'țară',100),base:nn(x.base,L+'bază',1e12),rate:nn(x.rate,L+'cotă',1e6,1),recov:en(x.recov,['unknown','yes','no'],'unknown'),fiscDed:x.recov==='no'?en(x.fiscDed,['unknown','yes','no'],'unknown'):'unknown',note:st(x.note,L+'observații',500)})})}
  return d}
 /* ---- formule ---- */
+// Interest and percentage values use half-up rounding in integer bani.
+function roundedRate(bani,rate,div=100){
+ if(!Number.isFinite(rate)||!Number.isSafeInteger(bani))return Math.round(bani*rate/div);
+ const [s,e]=String(rate).split('e'),scale=(s.split('.')[1]||'').length-Number(e||0);
+ const num=BigInt(bani)*BigInt(s.replace('.',''))*10n**BigInt(Math.max(-scale,0));
+ const den=BigInt(div)*10n**BigInt(Math.max(scale,0));
+ return Number((num+den/2n)/den)
+}
+function pctMoney(v,rate){return roundedRate(Math.round(v*100),rate)/100}
 function calcFiscal(N,P,pl){
  const W=P.minWage,T1=r2(P.casM1*W),T2=r2(P.casM2*W),cassMinInc=r2(P.cassMin*W),cassMaxInc=r2(P.cassMax*W),o={N,T1,T2,cassMinInc,cassMaxInc};
  let base=0,mand=false;
  if(N>=T1){mand=true;base=N>=T2?T2:(pl.casBase==='24'?T2:T1)}else if(pl.casVol)base=pl.casBase==='24'?T2:T1;
- o.casBase=base;o.casMand=mand;o.casVolApplied=!mand&&base>0;o.cas=r2(P.casRate/100*base);
+ o.casBase=base;o.casMand=mand;o.casVolApplied=!mand&&base>0;o.cas=pctMoney(base,P.casRate);
  o.casDed=mand||(o.casVolApplied&&pl.casVolDed)?o.cas:0;
  let comp=0,top=0;o.cassUncertain=false;
- if(N>0){comp=r2(P.cassRate/100*Math.min(N,cassMaxInc));
-  if(N<cassMinInc&&pl.cassExc!=='yes'){top=r2(Math.max(0,r2(P.cassRate/100*cassMinInc)-comp));o.cassUncertain=pl.cassExc==='unknown'}}
+ if(N>0){comp=pctMoney(Math.min(N,cassMaxInc),P.cassRate);
+  if(N<cassMinInc&&pl.cassExc!=='yes'){top=r2(Math.max(0,pctMoney(cassMinInc,P.cassRate)-comp));o.cassUncertain=pl.cassExc==='unknown'}}
  o.cassComputed=comp;o.cassTopUp=top;o.cass=r2(comp+top);o.cassDed=comp;
- o.taxBase=Math.max(0,r2(N-o.casDed-o.cassDed));o.tax=r2(P.taxRate/100*o.taxBase);o.total=r2(o.cas+o.cass+o.tax);return o}
+ o.taxBase=Math.max(0,r2(N-o.casDed-o.cassDed));o.tax=pctMoney(o.taxBase,P.taxRate);o.total=r2(o.cas+o.cass+o.tax);return o}
 function fiscData(y){const P=S.fiscal.years[y],pl=planOf(y),bs=badShiftSet(),inY=x=>!x.demo&&+x.date.slice(0,4)===y;
  const AS=S.shifts.filter(inY),Sh=AS.filter(x=>!bs.has(x.id)),AE=S.exp.filter(inY),E=AE.filter(x=>!expAmtBad(x));
  const op=E.filter(x=>x.type==='op'),opRev=sum(Sh,netOf),opc=sum(op,x=>x.paid);
@@ -812,7 +1167,7 @@ function casWarn(N,T1,T2,m1,m2){const o=[];if(N>0)for(const [t,nm] of [[T1,m1],[
 /* ---- TVA intracomunitar ---- */
 const vatRate=(r,P)=>r.rate!=null?r.rate:(P&&P.vatRate!=null?P.vatRate:null);
 const vatBad=(r,P)=>{const rt=vatRate(r,P);return !(r.base>0&&r.base<=1e7&&DEC(r.base))||rt==null||!(rt>=0&&rt<=100&&DEC(rt))||r.month>today().slice(0,7)||r.month<'2000-01'||!String(r.supplier).trim()||!String(r.country).trim()};
-const vatEst=(r,P)=>r2(r.base*vatRate(r,P)/100);
+const vatEst=(r,P)=>Math.round(Math.round(r.base*100)*Math.round(vatRate(r,P)*100)/10000)/100;
 const vatPays=()=>S.exp.filter(x=>!x.demo&&!expAmtBad(x)&&x.type==='tax'&&x.taxKind==='vat');
 const vatPaidList=y=>vatPays().filter(x=>x.taxPeriod&&x.taxPeriod.startsWith(y+'-'));
 function vatYear(y){const P=S.fiscal.years[y],V=S.fiscal.vat,recs=S.fiscal.vatRecs.filter(r=>r.month.startsWith(y+'-')),good=recs.filter(r=>!vatBad(r,P)),pays=vatPays(),byP=pays.filter(x=>x.taxPeriod&&x.taxPeriod.startsWith(y+'-'));
@@ -971,9 +1326,9 @@ document.addEventListener('change',e=>{const t=e.target;
    setP(p,v);if(!['ok','src','date'].includes(f))Y.ok=false;return}
   setP(p,v)},'Setarea NU a fost salvată.')});
 document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g){page=g.dataset.go;msg=null;scrollTo(0,0);render();return}
- const a=e.target.dataset.a;if(!a)return;if(a.startsWith('lc_'))return creditAction(a.slice(3));
+ const a=e.target.dataset.a;if(!a)return;if(a.startsWith('an_'))return actionA(a.slice(3));if(a.startsWith('lc_'))return creditAction(a.slice(3));
  if(a==='theme'){const nt=document.documentElement.dataset.t==='dark'?'light':'dark';await runUI(()=>{S.theme=nt},'Tema NU a fost salvată.')}
- if(a==='exp'){S.meta.backup=new Date().toISOString();await save();out=JSON.stringify(Object.assign({app:APP,exportedAt:S.meta.backup},S),null,1);dl(out,'bolt-backup-'+today()+'.json');render()}
+ if(a==='exp'){if(blocked)return ask('Starea activă este blocată. Nu se exportă valori implicite în locul datelor. Verifică mai întâi copia anterioară.',()=>{});S.meta.backup=new Date().toISOString();await save();out=JSON.stringify(Object.assign({app:APP,exportedAt:S.meta.backup},S));dl(out,'bolt-backup-'+today()+'.json');render()}
  if(a==='prev'){out=(await ST.get(KEY+'_prev'))||'';dl(out,'bolt-copie-anterioara-'+today()+'.json');render()}
  if(a==='reload')location.reload();
  if(/^s[A-Z]/.test(a))shiftAct(a,e.target.dataset.id);
@@ -983,8 +1338,714 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
  if(a==='impt')doImport($('#tx').value);
  if(a==='demoOn')demo();
  if(a==='demoOff')ask('Ștergi toate înregistrările DEMO? Datele tale reale rămân.',async()=>{await runUI(()=>{S.shifts=S.shifts.filter(x=>!x.demo);S.exp=S.exp.filter(x=>!x.demo)},'Ștergerea datelor demo NU a fost salvată.')});
+ if(a==='reset'&&(SY||sySaved))return ask('Dezactivează sincronizarea înainte de resetare. Astfel ștergerea locală nu este propagată în cloud.',()=>{});
  if(a==='reset'&&conflict)return ask('Resetarea este blocată: a fost detectat un conflict între file. Reîncarcă pagina înainte de resetare. Nimic nu a fost șters.',()=>{});
  if(a==='reset')ask('Ștergi TOATE datele și setările? Copia de siguranță anterioară se șterge doar după ce resetarea este verificată. Acțiunea nu poate fi anulată. Exportă mai întâi un backup.',async()=>{if(busy)return ask('O altă operație este în curs. Încearcă din nou.',()=>{});busy=true;let r;try{r=await resetApply()}finally{busy=false}render();if(!r.ok)ask(esc(r.msg),()=>{});else if(r.note)ask(esc(r.note),()=>{})},'RESETARE')});
+
+/* ---- Reconciliere financiară (V0.8.0) ----
+   Datele introduse aici (încasări reale, linii de extras de cont, grafic bancar, rezerve fiscale) nu modifică și nu se adună
+   la veniturile din ture. Veniturile rămân în ture; încasările sunt folosite numai pentru numerar efectiv și comparații. */
+function freshR(){return{payouts:[],bank:[],stmts:[],sched:[],res:[]}}
+const RKEYS=['payouts','bank','stmts','sched','res'],RLIM=50000;
+const m2=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x*100-Math.round(x*100))<1e-6;
+const mR=(x,lo,hi)=>m2(x)&&x>=lo&&x<=hi;
+const txR=x=>typeof x==='string'&&x.length<=200;
+function validRec(k,x){ // one record, strict
+ try{
+  if(!x||typeof x!=='object'||Array.isArray(x))return false;
+  const dt=y=>D(y)&&y>='1900-01-01'&&y<='2200-12-31',pair=(a,b)=>(a===null&&b===null)||(dt(a)&&dt(b)&&a<=b);
+  const allowed={payouts:'id date kind amount from to comm note',bank:'id date amount desc link note',stmts:'id from to open close note',sched:'id date kind p i f bal note',res:'id date amount year note'};
+  if(!Object.hasOwn(allowed,k)||Object.keys(x).some(key=>!allowed[k].split(' ').includes(key)))return false;
+  if(k==='bank'&&x.link&&(Array.isArray(x.link)||Object.keys(x.link).some(key=>!['t','id'].includes(key))))return false;
+  if(!txR(x.note)||(k!=='stmts'&&!dt(x.date)))return false;
+  if(k==='payouts')return ['bolt','cash'].includes(x.kind)&&mR(x.amount,0.01,1e7)&&pair(x.from,x.to)&&(x.comm===null||mR(x.comm,0,1e7));
+  if(k==='bank')return typeof x.amount==='number'&&mR(Math.abs(x.amount),0.01,1e9)&&txR(x.desc)&&(x.link===null||(x.link&&typeof x.link==='object'&&['payout','exp','credit','ignore'].includes(x.link.t)&&(x.link.t==='ignore'?x.link.id===null:typeof x.link.id==='string'&&x.link.id.length>0&&x.link.id.length<=60)));
+  if(k==='stmts')return dt(x.from)&&dt(x.to)&&x.from<=x.to&&mR(x.open,-1e9,1e9)&&mR(x.close,-1e9,1e9);
+  if(k==='sched')return ['pay','extra'].includes(x.kind)&&[x.p,x.i,x.f].every(v=>mR(v,0,1e9))&&x.p+x.i+x.f>0&&(x.bal===null||mR(x.bal,0,1e9));
+  if(k==='res')return mR(x.amount,0.01,1e9)&&Number.isInteger(x.year)&&x.year>=2000&&x.year<=2100;
+  return false
+ }catch(e){return false}
+}
+function validR(r){
+ if(!r||typeof r!=='object'||Array.isArray(r))return false;
+ const ks=Object.keys(r);if(ks.length!==RKEYS.length||RKEYS.some(k=>!ks.includes(k)))return false;
+ for(const k of RKEYS){
+  const a=r[k];if(!Array.isArray(a)||a.length>RLIM)return false;
+  for(const x of a)if(!validRec(k,x))return false
+ }
+ const seen=new Set();
+ for(const l of r.bank)if(l.link&&l.link.t!=='ignore'){const key=l.link.t+'|'+l.link.id;if(seen.has(key))return false;seen.add(key)}
+ return true
+}
+/* --- linking bank lines to records --- */
+function recTarget(t,id,known){ // expected signed bank amount of the target record, or null when it no longer exists
+ if(t==='payout'){const p=known||S.recon.payouts.find(x=>x.id===id&&x.kind==='bolt');return p?{date:p.date,amt:p.amount,label:(p.kind==='bolt'?'Plată Bolt':'Numerar')+' · '+dateL(p.date)}:null}
+ if(t==='exp'){const e=known||S.exp.find(x=>x.id===id&&!x.demo);return e?{date:e.date,amt:-e.paid,label:'Cheltuială · '+dateL(e.date)+' · '+(CATS[e.cat]||e.cat)}:null}
+ if(t==='credit'&&S.credit){const l=known||S.credit.log.find(x=>x.id===id&&x.kind!=='bank');return l?{date:l.date,amt:-r2((l.p+l.i+l.f)/100),label:(l.kind==='extra'?'Rambursare anticipată':'Rată credit')+' · '+dateL(l.date)}:null}
+ return null
+}
+function recCands(){ // every record a bank line could be linked to, with its expected amount
+ const used=new Set(S.recon.bank.filter(l=>l.link&&l.link.t!=='ignore').map(l=>l.link.t+'|'+l.link.id)),out=[];
+ for(const p of S.recon.payouts)if(p.kind==='bolt'&&!used.has('payout|'+p.id))out.push({t:'payout',id:p.id,...recTarget('payout',p.id,p)});
+ for(const e of S.exp)if(!e.demo&&e.paid>0&&!used.has('exp|'+e.id))out.push({t:'exp',id:e.id,...recTarget('exp',e.id,e)});
+ if(S.credit)for(const l of S.credit.log)if(l.kind!=='bank'&&!used.has('credit|'+l.id))out.push({t:'credit',id:l.id,...recTarget('credit',l.id,l)});
+ return out
+}
+const dd=(a,b)=>Math.abs(dayA(a)-dayA(b));
+function recSuggest(from="0000",to="9999"){ // only unambiguous one-to-one proposals; nothing is linked automatically
+ const C=recCands(),pairs=new Map(),claim=new Map(),byDay=new Map();
+ for(const c of C){const key=Math.round(c.amt*100)+'/'+dayA(c.date);if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(c)}
+ for(const l of S.recon.bank){
+  if(l.link)continue;
+  const m=[],base=Math.round(l.amount*100)+'/',day=dayA(l.date);
+  for(let i=day-3;i<=day+3;i++)for(const c of byDay.get(base+i)||[]){
+   const k=c.t+'|'+c.id;claim.set(k,(claim.get(k)||0)+1);m.push(c)
+  }
+  if(m.length===1&&l.date>=from&&l.date<=to)pairs.set(l.id,m[0])
+ }
+ return [...pairs].filter(([,c])=>claim.get(c.t+'|'+c.id)===1).map(([line,c])=>({line,t:c.t,id:c.id,label:c.label}))
+}
+/* --- calculation for a period --- */
+function reconCalc(from,to){
+ const R=S.recon,src=sourceA(),p={start:from,to},m=metricsA(src,p),inP=x=>x.date>=from&&x.date<=to;
+ const bolt=R.payouts.filter(x=>x.kind==='bolt'&&inP(x)),cash=R.payouts.filter(x=>x.kind==='cash'&&inP(x));
+ const rB=r2(sum(bolt,x=>x.amount)),rC=r2(sum(cash,x=>x.amount)),receipts=r2(rB+rC);
+ const outs=r2((m.cost||0)+(m.assets||0)+(m.tax||0)+(m.principal||0)+(m.interest||0)+(m.fees||0));
+ const hasFlow=m.flow||R.payouts.some(inP),eff=hasFlow?r2(receipts-outs):null;
+ // receipts matched to the revenue of the same period by the period they cover (payment date when no period is given)
+ const endOf=x=>x.to||x.date,cov=R.payouts.filter(x=>endOf(x)>=from&&endOf(x)<=to),covered=r2(sum(cov,x=>x.amount));
+ const covEnds=R.payouts.filter(x=>x.kind==='bolt'&&x.to&&x.to<=to).map(x=>x.to).sort(),last=covEnds.length?covEnds[covEnds.length-1]:null;
+ const pending=last?r2(sum(src.sh.filter(x=>inP(x)&&x.date>last),netOf)):null;
+ const noCover=R.payouts.filter(x=>inP(x)&&!x.to).length;
+ // bank
+ const lines=R.bank.filter(inP),matched=lines.filter(l=>l.link&&l.link.t!=='ignore'&&recTarget(l.link.t,l.link.id)),ign=lines.filter(l=>l.link&&l.link.t==='ignore');
+ const dangling=lines.filter(l=>l.link&&l.link.t!=='ignore'&&!recTarget(l.link.t,l.link.id)),open=lines.filter(l=>!l.link||dangling.includes(l));
+ const diff=matched.filter(l=>{const t=recTarget(l.link.t,l.link.id);return Math.abs(t.amt-l.amount)>=0.005});
+ const stm=R.stmts.filter(s=>s.from<=to&&s.to>=from).map(s=>{const ls=R.bank.filter(l=>l.date>=s.from&&l.date<=s.to),calc=r2(s.open+sum(ls,l=>l.amount));return{...s,lines:ls.length,calc,gap:r2(calc-s.close)}});
+ return{m,from,to,bolt:rB,cash:rC,receipts,outs,eff,est:m.cash,timing:eff!=null?r2(eff-(m.cash||0)):null,rev:m.rev,covered,revGap:m.rev!=null||cov.length?r2((m.rev||0)-covered):null,last,pending,noCover,
+  bank:{n:lines.length,inflow:r2(sum(lines.filter(l=>l.amount>0),l=>l.amount)),outflow:r2(-sum(lines.filter(l=>l.amount<0),l=>l.amount)),matched:matched.length,ignored:ign.length,open,dangling,diff},stm}
+}
+/* credit schedule from the bank vs payments recorded in Credit */
+function schedCmp(){
+ const rows=S.credit?ledgerL(S.credit).rows.filter(x=>x.kind==='pay'||x.kind==='extra'):[],usedL=new Set(),out=[];
+ for(const s of [...S.recon.sched].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
+  let best=null;
+  for(const l of rows){if(usedL.has(l.id)||l.kind!==s.kind)continue;const d=dd(l.date,s.date);if(d<=7&&(!best||d<best.d))best={l,d}}
+  if(best){usedL.add(best.l.id);const l=best.l,tot=r2((l.p+l.i+l.f)/100);
+   out.push({s,l,dTot:r2(tot-r2(s.p+s.i+s.f)),dP:r2(l.p/100-s.p),dI:r2(l.i/100-s.i),dF:r2(l.f/100-s.f),dBal:s.bal==null?null:r2(l.b/100-s.bal)})}
+  else out.push({s,l:null})
+ }
+ const orphan=rows.filter(l=>!usedL.has(l.id));
+ return{out,orphan,hasCredit:!!S.credit}
+}
+function taxRec(y){
+ const D0=fiscData(y),R0=fiscSum(D0),reserve=r2(sum(S.recon.res.filter(x=>x.year===y),x=>x.amount));
+ return{y,taxBase:R0.taxBase,ok:D0.P.ok,est:R0.total,paid:R0.paid,due:R0.due,over:R0.over,reserve,gap:r2(reserve-R0.due),cas:R0.cas,cass:R0.cass,tax:R0.tax,N:D0.N}
+}
+/* checks that look for the same money entered twice; none removes anything */
+function reconWarn(){
+ const R=S.recon,w=[],cnt=(a,f)=>{const m=new Map();for(const x of a){const k=f(x);m.set(k,(m.get(k)||0)+1)}return [...m].filter(([,n])=>n>1)};
+ const dp=cnt(R.payouts,x=>x.kind+'|'+x.date+'|'+x.amount);if(dp.length)w.push(dp.length+' încasări identice (același tip, dată și sumă): posibilă dublare.');
+ const payments=new Set(R.payouts.filter(x=>x.kind==='bolt').map(x=>x.date+'|'+x.amount));
+ const cb=R.payouts.filter(c=>c.kind==='cash'&&payments.has(c.date+'|'+c.amount)).length;
+ if(cb)w.push(cb+' încasări în numerar au aceeași dată și sumă cu o plată Bolt: verifică să nu fie aceeași sumă introdusă de două ori.');
+ const bo=R.payouts.filter(x=>x.kind==='bolt'&&x.from).sort((a,b)=>a.from.localeCompare(b.from));let ov=0;
+ let end='';for(const b of bo){if(b.from<=end)ov++;if(b.to>end)end=b.to}
+ if(ov)w.push(ov+' plăți Bolt au perioade acoperite care se suprapun: o parte din venit poate fi numărată de două ori la încasări.');
+ const db=cnt(R.bank,x=>x.date+'|'+x.amount+'|'+x.desc.trim().toLowerCase());if(db.length)w.push(db.length+' linii bancare identice (dată, sumă, descriere): posibil import dublu.');
+ const dang=R.bank.filter(l=>l.link&&l.link.t!=='ignore'&&!recTarget(l.link.t,l.link.id)).length;
+ if(dang)w.push(dang+' linii bancare sunt legate de o înregistrare ștearsă; au revenit la nelegate.');
+ const wrongDir=R.bank.filter(l=>{if(!l.link||l.link.t==='ignore')return false;const t=recTarget(l.link.t,l.link.id);return t&&Math.sign(t.amt)!==Math.sign(l.amount)}).length;
+ if(wrongDir)w.push(wrongDir+' linii bancare au sens opus înregistrării legate (intrare/ieșire).');
+ const noCov=R.payouts.filter(x=>x.kind==='bolt'&&!x.to).length;
+ if(noCov)w.push(noCov+' plăți Bolt fără perioadă acoperită: se compară cu venitul după data plății, mai puțin exact.');
+ const ov2=ovCount(sourceA(),{start:'0000-01-01',to:'9999-12-31'});if(ov2)w.push(ov2+' cheltuieli seamănă cu alte cheltuieli sau cu plăți din registrul Credit: dacă sunt aceeași plată, verifică și șterge dublura.')
+ return w
+}
+/* --- CSV for analysis / the accountant: ; separator, decimal comma, UTF-8 BOM, formulas neutralised --- */
+function csvCell(v){
+ if(v===null||v===undefined)return '';
+ if(typeof v==='number')return Number.isFinite(v)?String(v).replace('.',','):'';
+ let s=String(v);if(/^(?:[\t\r\n]|[\s\u200b\ufeff]*[=+\-@])/.test(s))s="'"+s;
+ return /[;"\r\n]|^\s|\s$/.test(s)?'"'+s.replace(/"/g,'""')+'"':s
+}
+const csvOf=(head,rows)=>'\ufeff'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n')+'\r\n';
+const inRange=(x,f,t)=>x.date>=f&&x.date<=t;
+const CSVS={
+ ture:['Ture',(f,t)=>csvOf(['id','data','ore','km','curse','venit_inregistrat','baza','comision','bacsis','bonus','venit_net','nota'],S.shifts.filter(x=>!x.demo&&inRange(x,f,t)).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.id,x.date,x.h,x.km,x.rides,x.inc,x.base==='after'?'dupa_comision':'inainte_de_comision',x.comm,x.tips,x.bonus,r2(netOf(x)),x.note]))],
+ cheltuieli:['Cheltuieli',(f,t)=>csvOf(['id','data','categorie','tip','suma_platita','deductibil_procent','furnizor','document','tip_taxa','an_taxa','perioada_taxa','nota'],S.exp.filter(x=>!x.demo&&inRange(x,f,t)).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.id,x.date,CATS[x.cat]||x.cat,x.type,x.paid,x.dedPct,x.supplier,x.doc,x.taxKind,x.taxYear,x.taxPeriod,x.note]))],
+ incasari:['Încasări',(f,t)=>csvOf(['id','data','tip','suma','perioada_de_la','perioada_pana_la','comision_informativ','nota'],S.recon.payouts.filter(x=>inRange(x,f,t)).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.id,x.date,x.kind==='bolt'?'plata_bolt':'numerar',x.amount,x.from,x.to,x.comm,x.note]))],
+ banca:['Extras de cont',(f,t)=>csvOf(['id','data','suma','descriere','stare','legat_de','diferenta','nota'],S.recon.bank.filter(x=>inRange(x,f,t)).sort((a,b)=>a.date.localeCompare(b.date)).map(l=>{
+  const t2=l.link&&l.link.t!=='ignore'?recTarget(l.link.t,l.link.id):null;
+  return[l.id,l.date,l.amount,l.desc,!l.link?'nelegat':l.link.t==='ignore'?'ignorat':t2?'legat':'legatura_pierduta',t2?t2.label:'',t2?r2(l.amount-t2.amt):'',l.note]}))],
+ credit:['Credit și grafic bancar',()=>{const c=schedCmp();return csvOf(['data_grafic','tip','principal_banca','dobanda_banca','comisioane_banca','total_banca','sold_banca','data_inregistrata','principal_aplicatie','dobanda_aplicatie','comisioane_aplicatie','diferenta_total','stare'],
+  c.out.map(o=>[o.s.date,o.s.kind==='pay'?'rata':'anticipata',o.s.p,o.s.i,o.s.f,r2(o.s.p+o.s.i+o.s.f),o.s.bal,o.l?o.l.date:'',o.l?o.l.p/100:'',o.l?o.l.i/100:'',o.l?o.l.f/100:'',o.l?o.dTot:'',o.l?([o.dTot,o.dP,o.dI,o.dF,o.dBal].every(v=>v==null||Math.abs(v)<0.005)?'concordă':'diferă'):'neînregistrată']).concat(c.orphan.map(l=>['','','','','','','',l.date,l.p/100,l.i/100,l.f/100,'','fără rând în grafic'])))}],
+ taxe:['Taxe',(f,t)=>{const y0=+f.slice(0,4),y1=+t.slice(0,4),rows=[];for(let y=y0;y<=y1;y++)if(S.fiscal.years[y]){const k=taxRec(y);rows.push([y,k.N,k.taxBase,k.cas,k.cass,k.tax,k.est,k.paid,k.due,k.over,k.reserve,k.gap,k.ok?'da':'nu'])}
+  return csvOf(['an','venit_net_fiscal','baza_impozabila_estimata','cas_estimat','cass_estimat','impozit_estimat','total_estimat','platit_efectiv','rest_de_plata','supraplata','rezerva_constituita','rezerva_minus_rest','parametri_verificati'],rows)}],
+ lunar:['Sumar lunar',(f,t)=>{const rows=[];let y=+f.slice(0,4),mo=+f.slice(5,7);const ye=+t.slice(0,4),me=+t.slice(5,7);
+  while(y<ye||(y===ye&&mo<=me)){const a=y+'-'+pad(mo)+'-01',b=y+'-'+pad(mo)+'-'+pad(new Date(y,mo,0).getDate()),c=reconCalc(a<f?f:a,b>t?t:b);
+   rows.push([y+'-'+pad(mo),c.rev,c.m.cost,c.m.profit,c.bolt,c.cash,c.receipts,c.est,c.eff,c.timing,c.covered,c.revGap]);mo++;if(mo>12){mo=1;y++}}
+  return csvOf(['luna','venit_ture','costuri_operationale','profit_operational','incasari_bolt','incasari_numerar','incasari_total','cash_flow_estimativ','cash_flow_efectiv','diferenta_efectiv_minus_estimativ','incasari_pentru_perioada_acoperita','venit_minus_incasari_acoperite'],rows)}]
+};
+/* --- screen --- */
+let ry=new Date().getFullYear(),rmo='',rtab='sum',RF=null,RC='',rmsg='';
+const RFD={
+ payouts:{t:'Încasare',f:[['kind','Tip','sel',[['bolt','Plată Bolt (în bancă)'],['cash','Numerar încasat']]],['date','Data încasării','date'],['amount','Suma (RON)','num'],['from','Perioada acoperită, de la (opțional)','date0'],['to','Perioada acoperită, până la','date0'],['comm','Comision reținut de Bolt, informativ (opțional)','num0'],['note','Notă','text']]},
+ bank:{t:'Linie extras de cont',f:[['date','Data','date'],['dir','Sens','sel',[['in','Intrare'],['out','Ieșire']]],['amount','Suma (RON, pozitivă)','num'],['desc','Descriere din extras','text'],['note','Notă','text']]},
+ stmts:{t:'Extras de cont (solduri)',f:[['from','De la','date'],['to','Până la','date'],['open','Sold la început (RON)','snum'],['close','Sold la sfârșit (RON)','snum'],['note','Notă','text']]},
+ sched:{t:'Rând din graficul băncii',f:[['date','Data scadenței','date'],['kind','Tip','sel',[['pay','Rată'],['extra','Rambursare anticipată']]],['p','Principal (RON)','num0z'],['i','Dobândă (RON)','num0z'],['f','Comisioane (RON)','num0z'],['bal','Sold după operațiune, din bancă (opțional)','num0'],['note','Notă','text']]},
+ res:{t:'Rezervă fiscală',f:[['date','Data transferului','date'],['year','Anul fiscal','int'],['amount','Suma pusă deoparte (RON)','num'],['note','Notă','text']]}
+};
+function rParse(kind,F0,id){
+ const o={id:id||genId()},bad=l=>'Verifică: '+l+'.';
+ for(const [k,l,t] of RFD[kind].f){
+  const v=String(F0[k]??'').trim();
+  if(t==='sel'||t==='text'){o[k]=v;if(t==='text'&&v.length>200)return bad(l);continue}
+  if(t==='date'||t==='date0'){if(v===''&&t==='date0'){o[k]=null;continue}if(!D(v))return bad(l);o[k]=v;continue}
+  if(t==='int'){if(!/^\d{4}$/.test(v))return bad(l);o[k]=+v;continue}
+  if(t==='num0'&&v===''){o[k]=null;continue}
+  if(t==='num0z'&&v===''){o[k]=0;continue}
+  if(!v)return bad(l);
+  let x;if(t==='snum'){const neg=v.startsWith('-');x=num(neg?v.slice(1):v);if(neg)x=-x}else x=num(v);
+  if(!Number.isFinite(x))return bad(l);o[k]=x
+ }
+ if(kind==='bank'){o.amount=o.dir==='out'?-o.amount:o.amount;delete o.dir;const old=S.recon.bank.find(x=>x.id===id);o.link=old?old.link:null}
+ if(kind==='payouts'&&(o.from===null)!==(o.to===null))return bad('perioada acoperită (completează ambele date sau niciuna)');
+ if(kind==='payouts'&&o.comm===undefined)o.comm=null;
+ if(kind==='sched'&&o.bal===undefined)o.bal=null;
+ if(!validRec(kind,o))return bad('valorile introduse (sume pozitive cu cel mult două zecimale, date valide, perioadă corectă)');
+ return o
+}
+const rRange=()=>{const y=ry,m=rmo===''?null:+rmo;return m?{from:y+'-'+pad(m)+'-01',to:y+'-'+pad(m)+'-'+pad(new Date(y,m,0).getDate())}:{from:y+'-01-01',to:y+'-12-31'}};
+const rLine=(l)=>{const t=l.link&&l.link.t!=='ignore'?recTarget(l.link.t,l.link.id):null,st=!l.link?'<span class="tg es">Nelegată</span>':l.link.t==='ignore'?'<span class="tg re">Ignorată</span>':t?(Math.abs(t.amt-l.amount)<0.005?'<span class="tg re">Legată</span>':'<span class="tg es">Diferență '+fm(r2(l.amount-t.amt))+'</span>'):'<span class="tg es">Legătură pierdută</span>';
+ return '<div class="row"><span>'+dateL(l.date)+' · '+esc(l.desc||'—')+' '+st+(t?'<br><small>'+esc(t.label)+'</small>':'')+(l.link&&l.link.t==='ignore'?'<br><small>'+esc(l.note||'fără motiv notat')+'</small>':'')+'</span><span><b>'+fm(l.amount)+'</b> '+(t||l.link&&l.link.t==='ignore'?'<button data-a="rUnlink" data-id="'+esc(l.id)+'">Dezleagă</button>':'<button data-a="rLink" data-id="'+esc(l.id)+'">Leagă</button>')+'<button data-a="rEdit" data-k="bank" data-id="'+esc(l.id)+'">Editează</button><button class="d" data-a="rDel" data-k="bank" data-id="'+esc(l.id)+'">Șterge</button></span></div>'};
+function rForm(){
+ if(!RF)return '';
+ if(RF.kind==='link'){
+  const l=S.recon.bank.find(x=>x.id===RF.id);if(!l){RF=null;return ''}
+  const c=recCands().filter(x=>Math.sign(x.amt)===Math.sign(l.amount)).sort((a,b)=>Math.abs(a.amt-l.amount)-Math.abs(b.amt-l.amount)||dd(a.date,l.date)-dd(b.date,l.date)).slice(0,40);
+  return '<div class="cd"><b>Leagă linia din '+dateL(l.date)+' · '+fm(l.amount)+'</b><label>Înregistrare<select id="rl_t"><option value="">— alege —</option>'+c.map(x=>'<option value="'+esc(x.t+'|'+x.id)+'">'+esc(x.label+' · '+fm(x.amt))+'</option>').join('')+'</select></label>'+
+   '<p>Apar doar înregistrări nelegate, cu același sens. O înregistrare se poate lega de o singură linie bancară.</p><button class="p" data-a="rLinkSave">Leagă</button><button data-a="rIgn">Marchează ca ignorată (transfer intern, personal)</button><button data-a="rCancel">Anulează</button><p id="re" style="color:var(--r)"></p></div>'
+ }
+ const sp=RFD[RF.kind],F0=RF.F;
+ const inp=([k,l,t,o])=>{const v=esc(F0[k]??'');return '<label>'+l+(t==='sel'?'<select id="rf_'+k+'">'+o.map(([a,b])=>'<option value="'+a+'"'+(F0[k]===a?' selected':'')+'>'+b+'</option>').join('')+'</select>':'<input id="rf_'+k+'" value="'+v+'"'+(t.startsWith('date')?' type="date"':t==='text'?'':' inputmode="decimal"')+'>')+'</label>'};
+ return '<div class="cd"><b>'+(RF.id?'Editează: ':'Adaugă: ')+sp.t+'</b>'+sp.f.map(inp).join('')+'<p id="re" style="color:var(--r)"></p><button class="p" data-a="rSave">Salvează</button><button data-a="rCancel">Anulează</button></div>'
+}
+function recPg(){
+ if(mode!=='local'&&mode!=='claude')return '<h2>Reconciliere</h2><div class="cd"><p>Salvarea nu este disponibilă în acest browser.</p></div>';
+ const {from,to}=rRange(),yrs=[...new Set([new Date().getFullYear(),...Object.keys(S.fiscal.years).map(Number)])].sort(),R=S.recon;
+ const hdr='<h2>Reconciliere financiară</h2><div class="cd"><label>An<select id="r_y">'+yrs.map(y=>'<option'+(y===ry?' selected':'')+'>'+y+'</option>').join('')+'</select></label><label>Lună<select id="r_m"><option value="">Tot anul</option>'+[...Array(12)].map((_,i)=>'<option value="'+(i+1)+'"'+(String(rmo)===String(i+1)?' selected':'')+'>'+pad(i+1)+'</option>').join('')+'</select></label>'+
+  '<div>'+[['sum','Sumar'],['pay','Încasări'],['bank','Bancă'],['cred','Credit'],['tax','Taxe'],['csv','Export CSV']].map(([k,l])=>'<button'+(rtab===k?' class="p"':'')+' data-a="rTab" data-k="'+k+'">'+l+'</button>').join('')+'</div></div>'+(rmsg?'<div class="cd"><p>'+esc(rmsg)+'</p></div>':'')+rForm();
+ const c=reconCalc(from,to);let b='';
+ if(rtab==='sum'){
+  const w=reconWarn();
+  b='<div class="cd"><b>Venit realizat și încasat</b><p>'+rangeA({start:from,to:to})+'</p>'+
+   rw('Venit realizat (din ture)',showA(c.rev))+rw('Încasat efectiv (Bolt + numerar, după data încasării)',fm(c.receipts))+
+   rw('Încasări pentru perioada acoperită',fm(c.covered))+rw('Venit minus încasări acoperite',showA(c.revGap))+
+   '<p>Diferența poate însemna plăți încă neprimite, numerar nenotat, comisioane sau ture introduse greșit. Plățile Bolt nu se adaugă la venit: venitul rămâne cel din ture.</p>'+
+   (c.last?rw('Venit din interval după ultima perioadă Bolt acoperită (estimare, poate include numerar)',fm(c.pending))+'<small>Ultima perioadă Bolt încheiată până la capătul selecției se termină la '+dateL(c.last)+'</small>':'<p>Introdu perioada acoperită a plăților Bolt pentru a vedea venitul încă neîncasat.</p>')+'</div>'+
+   '<div class="cd"><b>Cash flow</b>'+rw('Cash flow efectiv (încasări reale − plăți efectuate)',showA(c.eff))+'<span class="tg re">Efectiv</span>'+rw('Cash flow estimativ (venit din ture − plăți)',showA(c.est))+'<span class="tg es">Estimare</span>'+rw('Diferență efectiv − estimativ',showA(c.timing))+
+   '<p>Efectivul folosește data încasării; estimativul folosește data turei. Niciunul nu este soldul bancar. Plățile includ costuri operaționale, active, taxe plătite și creditul (principal, dobândă, comisioane); rezervele fiscale nu sunt plăți.</p></div>'+
+   '<div class="cd"><b>Extras de cont</b>'+rw('Linii în perioadă',c.bank.n)+rw('Legate',c.bank.matched)+rw('Ignorate',c.bank.ignored)+rw('Nelegate',c.bank.open.length)+rw('Legate cu diferență de sumă',c.bank.diff.length)+
+   (c.stm.map(s=>rw('Extras '+dateL(s.from)+' – '+dateL(s.to),Math.abs(s.gap)<0.005?'<span class="tg re">se închide</span>':'<span class="tg es">diferență '+fm(s.gap)+'</span>')).join('')||'<p>Niciun extras cu solduri în perioadă.</p>')+'</div>'+
+   '<div class="cd"><b>Verificări împotriva dublării</b>'+(w.length?w.map(x=>'<p>• '+esc(x)+'</p>').join(''):'<p>Nu am găsit semne de dublare.</p>')+'</div>'
+ }else if(rtab==='pay'){
+  const L=R.payouts.filter(x=>x.date>=from&&x.date<=to).sort((a,b)=>b.date.localeCompare(a.date));
+  b='<div class="cd"><b>Încasări reale</b><p>Plăți Bolt primite în bancă și numerar primit direct de la pasageri. Se introduc la data încasării.</p>'+(L.map(x=>'<div class="row"><span>'+dateL(x.date)+' · '+(x.kind==='bolt'?'Plată Bolt':'Numerar')+(x.from?'<br><small>acoperă '+rangeA({start:x.from,to:x.to})+'</small>':'')+'</span><span><b>'+fm(x.amount)+'</b> <button data-a="rEdit" data-k="payouts" data-id="'+esc(x.id)+'">Editează</button><button class="d" data-a="rDel" data-k="payouts" data-id="'+esc(x.id)+'">Șterge</button></span></div>').join('')||'<p>Nicio încasare în perioadă.</p>')+rw('Total Bolt',fm(c.bolt))+rw('Total numerar',fm(c.cash))+'<button class="p" data-a="rNew" data-k="payouts">+ Încasare</button></div>'
+ }else if(rtab==='bank'){
+  const L=R.bank.filter(x=>x.date>=from&&x.date<=to).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id)),sg=recSuggest(from,to);
+  b='<div class="cd"><b>Linii de extras</b>'+(L.map(rLine).join('')||'<p>Nicio linie în perioadă.</p>')+'<button class="p" data-a="rNew" data-k="bank">+ Linie</button>'+(sg.length?'<button data-a="rSuggest">Leagă cele '+sg.length+' potriviri sigure</button><p>Potrivire sigură: aceeași sumă, aceeași direcție, la cel mult 3 zile, un singur candidat.</p>':'')+'</div>'+
+   '<div class="cd"><b>Extrase cu solduri</b>'+(R.stmts.filter(s=>s.from<=to&&s.to>=from).map(s=>{const k=c.stm.find(z=>z.id===s.id)||{};return '<div class="row"><span>'+dateL(s.from)+' – '+dateL(s.to)+'<br><small>'+fm(s.open)+' → '+fm(s.close)+' · '+(Math.abs(k.gap||0)<0.005?'se închide':'diferență '+fm(k.gap))+'</small></span><span><button data-a="rEdit" data-k="stmts" data-id="'+esc(s.id)+'">Editează</button><button class="d" data-a="rDel" data-k="stmts" data-id="'+esc(s.id)+'">Șterge</button></span></div>'}).join('')||'<p>Niciun extras.</p>')+'<button data-a="rNew" data-k="stmts">+ Extras</button><p>Un extras se închide când sold inițial + toate liniile din interval = sold final.</p></div>'
+ }else if(rtab==='cred'){
+  const k=schedCmp();
+  b='<div class="cd"><b>Grafic bancar și plăți înregistrate</b>'+(!k.hasCredit?'<p>Nu există credit configurat în Credit.</p>':'')+(k.out.map(o=>'<div class="row"><span>'+dateL(o.s.date)+' · '+(o.s.kind==='pay'?'Rată':'Rambursare anticipată')+' · bancă '+fm(r2(o.s.p+o.s.i+o.s.f))+'<br><small>'+(o.l?(Math.abs(o.dTot)<0.005&&(o.dBal==null||Math.abs(o.dBal)<0.005)?'concordă cu plata din '+dateL(o.l.date):'diferă: total '+fm(o.dTot)+' (principal '+fm(o.dP)+', dobândă '+fm(o.dI)+', comisioane '+fm(o.dF)+')'+(o.dBal==null?'':', sold '+fm(o.dBal))):(o.s.date<=today()?'nu există plată înregistrată în Credit':'viitoare'))+'</small></span><span><button data-a="rEdit" data-k="sched" data-id="'+esc(o.s.id)+'">Editează</button><button class="d" data-a="rDel" data-k="sched" data-id="'+esc(o.s.id)+'">Șterge</button></span></div>').join('')||'<p>Niciun rând din grafic introdus.</p>')+
+   (k.orphan.length?'<p>Plăți din Credit fără rând în graficul introdus: '+k.orphan.map(l=>dateL(l.date)+' '+fm(r2((l.p+l.i+l.f)/100))).join(', ')+'</p>':'')+'<button class="p" data-a="rNew" data-k="sched">+ Rând din grafic</button><p>Potrivire pe tip și dată, în limita a 7 zile, un rând pentru o plată. Graficul introdus aici nu modifică Credit.</p></div>'
+ }else if(rtab==='tax'){
+  const y=ry,hasY=!!S.fiscal.years[y],k=hasY?taxRec(y):null;
+  b='<div class="cd"><b>Taxe '+y+'</b>'+(k?(k.ok?'':'<p><span class="tg es">Parametri neverificați: estimare provizorie</span></p>')+rw('Estimat (CAS + CASS + impozit)',fm(k.est))+rw('Plătit efectiv (Cheltuieli › taxe)',fm(k.paid))+rw('Rest de plătit',fm(k.due))+(k.over?rw('Supraplată',fm(k.over)):'')+rw('Rezervă constituită',fm(k.reserve))+rw('Rezervă minus rest de plătit',fm(k.gap))+
+   '<p>Estimatul este calculat din ture și parametrii fiscali; nu este o decizie ANAF. Rezerva este bani puși deoparte de tine și nu este o plată. Taxele plătite se introduc o singură dată, în Cheltuieli.</p>':'<p>Nu există parametri fiscali pentru '+y+'.</p>')+
+   (R.res.filter(x=>x.year===y).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="row"><span>'+dateL(x.date)+(x.note?' · '+esc(x.note):'')+'</span><span><b>'+fm(x.amount)+'</b> <button data-a="rEdit" data-k="res" data-id="'+esc(x.id)+'">Editează</button><button class="d" data-a="rDel" data-k="res" data-id="'+esc(x.id)+'">Șterge</button></span></div>').join(''))+'<button class="p" data-a="rNew" data-k="res">+ Rezervă</button></div>'
+ }else{
+  b='<div class="cd"><b>Export CSV</b><p>Pentru perioada aleasă mai sus. Separator ;, zecimale cu virgulă, codare UTF-8: se deschid direct în Excel. Datele demo nu se exportă.</p>'+Object.entries(CSVS).map(([k,v])=>'<button data-a="rCsv" data-k="'+k+'">'+v[0]+'</button>').join('')+
+   '<label>Conținut (copiază-l dacă descărcarea nu pornește)<textarea id="csvx" rows="6">'+esc(RC)+'</textarea></label></div>'
+ }
+ return hdr+b
+}
+async function rCommit(mut,failMsg){
+ if(busy)return false;busy=true;let r={ok:false,state:'abort'};
+ try{r=await transact(()=>{try{const e=mut();if(typeof e==='string')return e;if(!validR(S.recon))return 'Datele de reconciliere nu sunt valide.';return undefined}catch(x){return 'Eroare internă.'}})}catch(e){}
+ busy=false;if(!r.ok){ask(esc(failText(failMsg,r)),()=>{});render();return false}
+ render();return true
+}
+function recAct(a,ds){
+ if(a==='rTab'){rtab=ds.k;RF=null;rmsg='';RC='';return render()}
+ if(a==='rNew'){RF={kind:ds.k,id:null,F:ds.k==='bank'?{dir:'in',date:today()}:ds.k==='payouts'?{kind:'bolt',date:today()}:ds.k==='sched'?{kind:'pay',date:today()}:ds.k==='res'?{date:today(),year:String(ry)}:{}};rmsg='';return render()}
+ if(a==='rEdit'){const it=S.recon[ds.k].find(x=>x.id===ds.id);if(!it)return;const F0={};for(const k of Object.keys(it))F0[k]=it[k]==null?'':String(it[k]);if(ds.k==='bank'){F0.dir=it.amount<0?'out':'in';F0.amount=String(Math.abs(it.amount))}RF={kind:ds.k,id:ds.id,F:F0};rmsg='';return render()}
+ if(a==='rCancel'){RF=null;return render()}
+ if(a==='rSave'){
+  if(!RF||busy)return;const F0={};for(const [k] of RFD[RF.kind].f){const el=$('#rf_'+k);F0[k]=el?el.value:''}RF.F=F0;
+  const kind=RF.kind,id=RF.id,o=rParse(kind,F0,id);if(typeof o==='string'){$('#re').textContent=o;return}
+  return rCommit(()=>{const L=S.recon[kind],i=L.findIndex(x=>x.id===o.id);if(id&&i<0)return 'Înregistrarea nu mai există.';if(i>=0)L[i]=o;else L.push(o)},'Salvarea NU a reușit.').then(ok=>{if(ok){RF=null;rmsg='Salvat și verificat în stocare.';render()}})
+ }
+ if(a==='rDel'){const k=ds.k,id=ds.id;return ask('Ștergi această înregistrare? Liniile bancare legate de ea rămân, dar devin nelegate.',()=>rCommit(()=>{S.recon[k]=S.recon[k].filter(x=>x.id!==id)},'Ștergerea NU a reușit.'))}
+ if(a==='rLink'){RF={kind:'link',id:ds.id};return render()}
+ if(a==='rLinkSave'){const v=($('#rl_t')||{}).value||'';if(!v){$('#re').textContent='Alege înregistrarea.';return}const [t,...r]=v.split('|'),id=r.join('|'),lid=RF.id;
+  return rCommit(()=>{const l=S.recon.bank.find(x=>x.id===lid);if(!l)return 'Linia nu mai există.';if(S.recon.bank.some(x=>x.link&&x.link.t===t&&x.link.id===id))return 'Înregistrarea este deja legată de altă linie.';const g=recTarget(t,id);if(!g)return 'Înregistrarea nu mai există.';l.link={t,id}},'Legarea NU a reușit.').then(ok=>{if(ok)RF=null,render()})}
+ if(a==='rIgn'){const lid=RF.id;return rCommit(()=>{const l=S.recon.bank.find(x=>x.id===lid);if(!l)return 'Linia nu mai există.';l.link={t:'ignore',id:null}},'Salvarea NU a reușit.').then(ok=>{if(ok)RF=null,render()})}
+ if(a==='rUnlink'){const lid=ds.id;return rCommit(()=>{const l=S.recon.bank.find(x=>x.id===lid);if(l)l.link=null},'Dezlegarea NU a reușit.')}
+ if(a==='rSuggest'){const {from,to}=rRange(),sg=recSuggest(from,to);if(!sg.length)return;return ask('Leg '+sg.length+' linii bancare de înregistrările cu aceeași sumă, direcție și dată (±3 zile). Poți dezlega oricând.',()=>rCommit(()=>{for(const s of sg){const l=S.recon.bank.find(x=>x.id===s.line);if(!l||l.link)continue;if(S.recon.bank.some(x=>x.link&&x.link.t===s.t&&x.link.id===s.id))continue;l.link={t:s.t,id:s.id}}},'Legarea NU a reușit.'))}
+ if(a==='rCsv'){const {from,to}=rRange(),f=CSVS[ds.k];RC=f[1](from,to);rmsg='';render();try{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([RC],{type:'text/csv;charset=utf-8'}));l.download='bolt-'+ds.k+'-'+from+'_'+to+'.csv';l.click()}catch(x){}}
+}
+document.addEventListener('click',e=>{const t=e.target.closest?e.target.closest('[data-a]'):null,a=t&&t.dataset.a;if(a&&/^r[A-Z]/.test(a)&&RA.has(a))recAct(a,t.dataset)});
+const RA=new Set(['rTab','rNew','rEdit','rCancel','rSave','rDel','rLink','rLinkSave','rIgn','rUnlink','rSuggest','rCsv']);
+document.addEventListener('change',e=>{if(e.target.id==='r_y'){ry=+e.target.value;RF=null;RC='';render()}else if(e.target.id==='r_m'){rmo=e.target.value;RF=null;RC='';render()}});
+
+/* ---- Sincronizare opțională, criptată end-to-end (depozit GitHub privat) ----
+   Dezactivată implicit. Nicio cerere de rețea nu pleacă înainte ca utilizatorul să o conecteze.
+   Cloud-ul primește doar un fișier criptat (AES-256-GCM, cheie derivată din parola utilizatorului pe acest dispozitiv).
+   Tokenul și cheia rămân doar în memoria filei și nu apar în backupurile JSON. */
+const RSY=[['payouts','rec/pay/'],['bank','rec/bank/'],['stmts','rec/stmt/'],['sched','rec/sched/'],['res','rec/res/']];
+const SYK=KEY+'_sync',SYAPI='https://api.github.com',SYPATH='bbt-sync/state.json',SYITER=6e5;
+let SY=null,syRun=false,syTimer=null,syBackoff=0,syAuto=true,syMsg='',SYH=[],syConfirm=null;
+const SYE=(kind,msg)=>Object.assign(new Error(msg),{kind});
+const SY_STOP=new Set(['auth','repo','crypto','merge','local','mass','cfg']);
+// Keep secrets in this page only. The three-way baseline survives a reload.
+let sySaved=null,syConnecting=false,syApproval=null,syStorageError=false;
+function syPublic(c){
+ const {v,on,repo,branch,salt,iter,dev,base,dirty,sha,last,conf}=c;
+ return {v,on,repo,branch,salt,iter,dev,base,dirty,sha,last,conf}
+}
+function syLoad(){
+ SY=null;sySaved=null;
+ try{
+  const raw=localStorage.getItem(SYK);if(!raw)return;
+  const o=JSON.parse(raw);
+  if(!o||o.v!==1||o.on!==true||typeof o.repo!=='string'||!o.base||!o.dirty||!o.last||!Array.isArray(o.conf))throw Error();
+  sySaved=syPublic(o);
+  if('token' in o||'key' in o||'allow' in o)localStorage.setItem(SYK,JSON.stringify(sySaved))
+ }catch(e){try{localStorage.removeItem(SYK)}catch{}syStorageError=true}
+}
+function syStore(){
+ try{const c=syPublic(SY),j=JSON.stringify(c);localStorage.setItem(SYK,j);
+  if(localStorage.getItem(SYK)!==j)throw Error();sySaved=c;syStorageError=false;return true
+ }catch(e){syStorageError=true;return false}
+}
+function syForget(){clearTimeout(syTimer);SY=null;sySaved=null;SYH=[];syApproval=null;syStorageError=false;
+ try{localStorage.removeItem(SYK)}catch{syStorageError=true}syBadge();render()}
+
+const b64e=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function syCanon(v){if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return '['+v.map(syCanon).join(',')+']';return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+syCanon(v[k])).join(',')+'}'}
+function syHash(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)}
+
+/* --- state <-> flat map. Demo records and device-local fields (theme, meta) never sync. --- */
+function syFlat(st){
+ const m=new Map(),put=(k,v)=>m.set(k,{v,h:syHash(syCanon(v))});
+ for(const x of st.shifts)if(!x.demo)put('shift/'+x.id,x);
+ for(const x of st.exp)if(!x.demo)put('exp/'+x.id,x);
+ for(const x of st.fiscal.vatRecs)put('vat/'+x.id,x);
+ put('cfg/s',st.s);put('cfg/fvat',st.fiscal.vat);
+ for(const y of Object.keys(st.fiscal.years))put('cfg/fyear/'+y,st.fiscal.years[y]);
+ for(const y of Object.keys(st.fiscal.plan))put('cfg/fplan/'+y,st.fiscal.plan[y]);
+ if(st.credit)put('cfg/credit',st.credit);
+ for(const [k,p] of RSY)for(const x of st.recon[k])put(p+x.id,x);
+ const a=st.analysis;put('cfg/an',{month:a.month,week:a.week,drop:a.drop,rise:a.rise,risk:a.risk});
+ for(const k of Object.keys(a.books))put('an/book/'+k,a.books[k]);
+ for(const k of Object.keys(a.plans))put('an/plan/'+k,a.plans[k]);
+ return m
+}
+function syBuild(map,S0){
+ const o=JSON.parse(JSON.stringify(S0)),pre=p=>new Map([...map].filter(([k])=>k.startsWith(p)).map(([k,v])=>[k.slice(p.length),v]));
+ const ordered=(p,local,sortKey)=>{const m=pre(p),out=[];
+  for(const x of local){if(x.demo){out.push(x);continue}if(m.has(x.id)){out.push(m.get(x.id));m.delete(x.id)}}
+  return out.concat([...m].sort((a,b)=>String(sortKey(a[1])).localeCompare(String(sortKey(b[1])))||a[0].localeCompare(b[0])).map(e=>e[1]))};
+ o.shifts=ordered('shift/',S0.shifts,x=>x.date);o.exp=ordered('exp/',S0.exp,x=>x.date);
+ o.fiscal.vatRecs=ordered('vat/',S0.fiscal.vatRecs,x=>x.month);
+ if(map.has('cfg/s'))o.s=map.get('cfg/s');
+ if(map.has('cfg/fvat'))o.fiscal.vat=map.get('cfg/fvat');
+ o.fiscal.years=Object.fromEntries([...pre('cfg/fyear/')]);o.fiscal.plan=Object.fromEntries([...pre('cfg/fplan/')]);
+ o.credit=map.has('cfg/credit')?map.get('cfg/credit'):null;
+ for(const [k,p] of RSY)o.recon[k]=ordered(p,S0.recon[k],x=>x.date);
+ const core=map.get('cfg/an');if(core)Object.assign(o.analysis,core);
+ o.analysis.books=Object.fromEntries([...pre('an/book/')]);o.analysis.plans=Object.fromEntries([...pre('an/plan/')]);
+ return o
+}
+/* --- three-way merge per record: local (current), remote (cloud), base (last common state) ---
+   Both sides changed -> the more recent edit wins and the other version is kept in the conflict list.
+   Modified on one side, deleted on the other -> the modification is kept. Nothing is dropped silently. */
+function syMerge(local,remote,base,dirty,now){
+ const rr=remote&&remote.rec?remote.rec:{},out=new Map(),tm={},st={pull:0,push:0,delLocal:0,delRemote:0,conf:[]};
+ const keys=new Set([...local.keys(),...Object.keys(rr),...Object.keys(base)]);
+ const rem=k=>rr[k]?{v:rr[k].v,h:syHash(syCanon(rr[k].v)),t:+rr[k].t||0}:null;
+ for(const k of keys){
+  const l=local.get(k),r=rem(k),b=base[k],lt=dirty[k]?dirty[k][1]:0;
+  if(l&&r){
+   if(l.h===r.h){out.set(k,l.v);tm[k]=r.t||lt||now}
+   else if(b===r.h){out.set(k,l.v);tm[k]=lt||now;st.push++}
+   else if(b===l.h){out.set(k,r.v);tm[k]=r.t||now;st.pull++}
+   else if(lt>r.t){out.set(k,l.v);tm[k]=lt;st.push++;st.conf.push({k,win:'local',lose:r.v})}
+   else{out.set(k,r.v);tm[k]=r.t||now;st.pull++;st.conf.push({k,win:'remote',lose:l.v})}
+  }else if(l){
+   if(b===undefined||b!==l.h){out.set(k,l.v);tm[k]=lt||now;st.push++;if(b!==undefined)st.conf.push({k,win:'local',lose:null})}
+   else st.delLocal++
+  }else if(r){
+   if(b===undefined){out.set(k,r.v);tm[k]=r.t||now;st.pull++}
+   else if(b===r.h)st.delRemote++
+   else{out.set(k,r.v);tm[k]=r.t||now;st.pull++;st.conf.push({k,win:'remote',lose:null})}
+  }
+ }
+ const localChanged=[],newBase={};let remoteChanged=!remote;
+ for(const [k,v] of out){const h=syHash(syCanon(v));newBase[k]=h;const l=local.get(k);if(!l||l.h!==h)localChanged.push(k);const r=rem(k);if(!r||r.h!==h)remoteChanged=true}
+ for(const k of local.keys())if(!out.has(k))localChanged.push(k);
+ for(const k of Object.keys(rr))if(!out.has(k))remoteChanged=true;
+ return{out,tm,st,localChanged,remoteChanged,newBase}
+}
+
+/* --- encryption: PBKDF2-SHA256 (600000 iterations) -> AES-256-GCM, fresh random IV per message --- */
+const syEnc8=s=>new TextEncoder().encode(s);
+async function syDerive(pass,salt,iter){const k=await crypto.subtle.importKey('raw',syEnc8(pass),'PBKDF2',false,['deriveBits']);return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},k,256))}
+const syAes=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+async function syEncrypt(obj,c){
+ const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:syEnc8('bbt-sync|1')},await syAes(b64d(c.key)),syEnc8(JSON.stringify(obj))));
+ return JSON.stringify({fmt:'bbt-sync',v:1,kdf:'PBKDF2-SHA256',iter:c.iter,salt:c.salt,alg:'AES-256-GCM',iv:b64e(iv),ct:b64e(ct)})
+}
+function syHeader(f){
+ try{return f?.fmt==='bbt-sync'&&f.v===1&&f.kdf==='PBKDF2-SHA256'&&f.iter===SYITER&&f.alg==='AES-256-GCM'&&
+  typeof f.salt==='string'&&b64d(f.salt).length===16&&typeof f.iv==='string'&&b64d(f.iv).length===12&&typeof f.ct==='string'&&f.ct.length>=24
+ }catch{return false}
+}
+async function syDecrypt(text,c){
+ let f;try{f=JSON.parse(text)}catch(e){throw SYE('crypto','Fișierul din cloud nu este în formatul așteptat.')}
+ if(!syHeader(f)||f.salt!==c.salt||f.iter!==c.iter||b64d(c.key).length!==32)throw SYE('crypto',f&&f.salt&&f.salt!==c.salt?'Parola de criptare a fost schimbată pe alt dispozitiv. Reconectează cu parola nouă.':'Fișierul din cloud nu este în formatul așteptat.');
+ try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(f.iv),additionalData:syEnc8('bbt-sync|1')},await syAes(b64d(c.key)),b64d(f.ct));
+  const p=JSON.parse(new TextDecoder().decode(pt));if(!p||p.sv!==1||!p.rec||typeof p.rec!=='object'||Array.isArray(p.rec)||!Number.isInteger(p.schema)||p.schema<8)throw 0;
+  if(p.schema<=SCHEMA){
+   for(const name of ['cfg/s','cfg/an','cfg/fvat'])if(!Object.hasOwn(p.rec,name))throw 0;
+   for(const [name,row] of Object.entries(p.rec)){
+    if(!row||!Object.hasOwn(row,'v')||!Number.isFinite(row.t))throw 0;
+    const prefix=['shift/','exp/','vat/',...RSY.map(x=>x[1])].find(k=>name.startsWith(k));
+    if(prefix){if(!row.v||row.v.demo||name!==prefix+recordId(row.v.id))throw 0}
+    else if(!/^(?:cfg\/(?:s|an|credit|fvat|fyear\/20\d\d|fplan\/20\d\d)|an\/(?:book|plan)\/.+)$/.test(name))throw 0
+   }
+  }
+  return p}
+ catch(e){throw SYE('crypto','Conținutul din cloud nu poate fi decriptat. Parola este greșită sau fișierul este alterat. Datele locale nu au fost modificate.')}
+}
+
+/* --- GitHub contents API --- */
+async function syApi(c,path,o={}){
+ let r;
+ try{r=await fetch(SYAPI+path,{method:o.method||'GET',headers:Object.assign({'Authorization':'Bearer '+c.token,'Accept':o.raw?'application/vnd.github.raw+json':o.object?'application/vnd.github.object+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},o.body?{'Content-Type':'application/json'}:{}),body:o.body?JSON.stringify(o.body):undefined,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'})}
+ catch(e){throw SYE('net','Nu există conexiune la internet sau GitHub nu poate fi contactat.')}
+ return r
+}
+async function syCheck(r){
+ if(r.ok)return;let m='';try{m=String((await r.json()).message||'')}catch(e){}
+ if(r.status===401)throw SYE('auth','Tokenul a expirat, a fost revocat sau este invalid.');
+ if(r.status===403){if((r.headers&&r.headers.get('x-ratelimit-remaining')==='0')||/rate limit|abuse/i.test(m))throw SYE('rate','Limita GitHub a fost atinsă. Se reîncearcă mai târziu.');throw SYE('auth','Tokenul nu are permisiunea necesară (Contents: citire și scriere) pentru acest depozit.')}
+ if(r.status===404)throw SYE('repo','Depozitul nu există sau tokenul nu are acces la el.');
+ if(r.status===409||(r.status===422&&/sha/i.test(m)))throw SYE('cas','Cloud-ul s-a schimbat între timp.');
+ if(r.status>=500)throw SYE('srv','GitHub nu răspunde momentan ('+r.status+').');
+ throw SYE('api','Răspuns neașteptat de la GitHub ('+r.status+').')
+}
+async function syRead(c,ref){
+ const url='/repos/'+c.repo+'/contents/'+SYPATH+'?ref='+encodeURIComponent(ref||c.branch),r=await syApi(c,url,{object:true});
+ if(r.status===404){let m='';try{m=String((await r.json()).message||'')}catch(e){}if(/not found/i.test(m)||!m)return null;await syCheck(r)}
+ await syCheck(r);const j=await r.json();let text;
+ if(j.encoding==='base64'&&typeof j.content==='string'&&j.content!=='')text=new TextDecoder().decode(b64d(j.content.replace(/\n/g,'')));
+ else{const r2=await syApi(c,url,{raw:true});await syCheck(r2);text=await r2.text();
+  const confirm=await syApi(c,url,{object:true});await syCheck(confirm);
+  if((await confirm.json()).sha!==j.sha)throw SYE('cas','Fișierul mare s-a schimbat în timpul citirii.')}
+ return{sha:j.sha,text}
+}
+async function syWrite(c,text,sha,message){
+ await syRepoInfo(c);
+ if(SY!==c||blocked||conflict)throw SYE('local','Sesiunea s-a schimbat. Sincronizare oprită.');
+ const body={message,content:b64e(syEnc8(text)),branch:c.branch};if(sha)body.sha=sha;
+ const r=await syApi(c,'/repos/'+c.repo+'/contents/'+SYPATH,{method:'PUT',body});await syCheck(r);
+ const j=await r.json();if(!j||!j.content||!j.content.sha)throw SYE('api','Răspuns neașteptat de la GitHub.');return j.content.sha
+}
+async function syRepoInfo(c){
+ const r=await syApi(c,'/repos/'+c.repo);await syCheck(r);const j=await r.json();
+ if(j.private!==true)throw SYE('cfg','Depozitul este public. Din motive de confidențialitate nu îl folosesc, nici criptat. Creează un depozit privat.');
+ if(!(j.permissions&&j.permissions.push))throw SYE('cfg','Tokenul nu are drept de scriere în acest depozit (Contents: Read and write).');
+ return j
+}
+
+/* --- local change tracking, called after every successful local write --- */
+function syTouch(){
+ if(!SY&&sySaved&&!blocked&&!conflict&&!lost){
+  const cur=syFlat(S),nd={},now=Date.now();
+  for(const k of new Set([...cur.keys(),...Object.keys(sySaved.base)])){
+   const h=cur.get(k)?.h??null;if(h===sySaved.base[k])continue;
+   const last=sySaved.dirty[k];nd[k]=last&&last[0]===h?last:[h,now]
+  }
+  sySaved.dirty=nd;try{localStorage.setItem(SYK,JSON.stringify(sySaved))}catch{syStorageError=true}
+ }
+ if(!SY||blocked||conflict||lost)return; // never derive deletions from a state that is not the real data
+ const cur=syFlat(S),nd={},now=Date.now();
+ for(const [k,e] of cur){if(SY.base[k]===e.h)continue;const d0=SY.dirty[k];nd[k]=d0&&d0[0]===e.h?d0:[e.h,now]}
+ for(const k of Object.keys(SY.base))if(!cur.has(k)){const d0=SY.dirty[k];nd[k]=d0&&d0[0]===null?d0:[null,now]}
+ SY.dirty=nd;syStore();syQueue()
+}
+// After a successful sync: the merged state is the new common base. Edits made during the sync stay pending.
+function syRebase(nb){
+ const cur=syFlat(S),nd={},now=Date.now();SY.base=nb;
+ for(const [k,e] of cur)if(nb[k]!==e.h){const d0=SY.dirty[k];nd[k]=d0&&d0[0]===e.h?d0:[e.h,now]}
+ for(const k of Object.keys(nb))if(!cur.has(k)){const d0=SY.dirty[k];nd[k]=d0&&d0[0]===null?d0:[null,now]}
+ SY.dirty=nd
+}
+function syQueue(ms=15000){if(!SY||!syAuto)return;clearTimeout(syTimer);if(!Object.keys(SY.dirty).length&&ms>3000)return;syTimer=setTimeout(()=>syncNow('auto'),ms)}
+
+/* --- apply merged state locally: atomic, verified, previous copy kept, refused if the data moved meanwhile --- */
+function syApplyLocal(d,rev0,pullBase,session=SY){
+ const p=q.then(()=>lock(async()=>{
+  if(mode==='none'||blocked||conflict||S.meta.rev!==rev0)return'stale';
+  const cur=(await ST.get(KEY))||'',orig=cur||null;
+  if(cur&&revOf(cur)!==S.meta.rev){conflict=true;return'stale'}
+  if(cur){await ST.set(KEY+'_prev',cur);if((await ST.get(KEY+'_prev'))!==cur)return'prev';hasPrev=true}
+  d.theme=S.theme;d.meta={backup:S.meta.backup,saved:new Date().toISOString(),rev:(cur?revOf(cur):0)+1};
+  if(SY!==session||!session)return'stale';
+  // Never publish a pulled baseline before its records are durable. A crash
+  // with the older baseline is safe to reconcile on the next read.
+  const j=JSON.stringify(d);
+  const em=await guardedWrite(j,orig);
+  if(em)return'fail:'+em;
+  if(SY===session)SY.base=pullBase;
+  S=d;blocked=false;why='';conflict=false;lost=false;vfail=false;recovered=null;mark();syTouch();return'ok'
+ }));q=p.then(()=>{},()=>{});return p
+}
+const syFailKind=e=>e&&e.kind?e.kind:'local';
+function syFail(e){
+ const kind=syFailKind(e),msg=e&&e.message?e.message:'Eroare necunoscută.';
+ if(SY){SY.last.err={kind,msg:String(msg).slice(0,240),at:new Date().toISOString()};syStore();
+  if(!SY_STOP.has(kind)){syBackoff=Math.min(9e5,(syBackoff||30000)*2);if(syAuto){clearTimeout(syTimer);syTimer=setTimeout(()=>syncNow('retry'),syBackoff)}}}
+ return{ok:false,kind,msg}
+}
+async function syCycle(opt){
+ const session=SY,approval=SY?.allow?syApproval:null;if(!session)throw SYE('local','Sesiune închisă.');SY.allow=false;syApproval=null;
+ if(!session||(!await ST.get(KEY)&&!(lost&&opt.cloud)))throw SYE('local','Date locale lipsă. Reconectează și recuperează din cloud.');
+ if(((await ST.get(KEY))||'')!==lastRaw){conflict=true;throw SYE('local','Stocarea locală s-a schimbat. Reîncarcă pagina.')}
+ if(!syStore())throw SYE('local','Starea sincronizării nu se poate salva.');
+ await syRepoInfo(session);
+ for(let n=0;n<4;n++){
+  if(!SY||SY!==session||blocked||conflict)throw SYE('local','Sesiunea s-a schimbat.');
+  const rd=await syRead(session);let payload=null;
+  if(!rd&&(session.sha||Object.keys(session.base).length))throw SYE('repo','Fișierul sincronizat lipsește. Verifică istoricul depozitului înainte de orice scriere.');
+  if(rd)payload=await syDecrypt(rd.text,session);
+  if(SY!==session||blocked||conflict)throw SYE('local','Datele locale s-au schimbat.');
+  if(opt.cloud&&rd?.sha!==(opt.expected||session.sha))throw SYE('merge','Fișierul s-a schimbat. Reia conectarea.');
+  if(payload&&payload.schema>SCHEMA)throw SYE('merge','Datele din cloud provin dintr-o versiune mai nouă a aplicației (schema '+payload.schema+'). Actualizează aplicația pe acest dispozitiv înainte de sincronizare.');
+  syConfirm=rd?.sha||null;const rev0=S.meta.rev,local=syFlat(S);let base=rd?SY.base:{};
+  if(opt.keep&&payload){base={};for(const k of Object.keys(SY.base))if(k in payload.rec)base[k]=SY.base[k]} // keep what is here: records missing in the cloud are sent again, not deleted
+  let m;
+  if(opt.cloud&&payload){ // replace this device with the cloud state
+   const out=new Map(Object.entries(payload.rec).map(([k,x])=>[k,x.v])),nb={},lc=[];
+   for(const [k,v] of out){nb[k]=syHash(syCanon(v));const l=local.get(k);if(!l||l.h!==nb[k])lc.push(k)}
+   for(const k of local.keys())if(!out.has(k))lc.push(k);
+   m={out,tm:{},st:{pull:out.size,push:0,delLocal:0,delRemote:0,conf:[]},localChanged:lc,remoteChanged:false,newBase:nb}
+  }else m=syMerge(local,payload,base,SY.dirty,Date.now());
+  const lim=Math.min(4,.2*Object.keys(base).length);
+  const scope=JSON.stringify([rd?.sha,rev0,m.st.delLocal,m.st.delRemote]);
+  if((m.st.delLocal>lim||m.st.delRemote>lim)&&approval!==scope){
+   syApproval=scope;
+   SY.last.err={kind:'mass',msg:(m.st.delRemote>lim?'Sincronizarea ar șterge '+m.st.delRemote+' înregistrări din cloud.':'Sincronizarea ar șterge '+m.st.delLocal+' înregistrări de pe acest dispozitiv.')+' Confirmă doar dacă ai făcut tu această ștergere.',at:new Date().toISOString(),dir:m.st.delRemote>lim?'remote':'local'};syStore();return{ok:false,kind:'mass',msg:SY.last.err.msg}}
+  let pulledBase=Object.assign({},SY.base);
+  for(const k of m.localChanged){if(m.out.has(k))pulledBase[k]=m.newBase[k];else delete pulledBase[k]}
+  // keys where local wins keep the old base, so they stay pending until the push succeeds
+  if(session!==SY||conflict||blocked)throw SYE('local','Modificări locale în timpul citirii.');
+  if(m.localChanged.length){
+   const st2=syBuild(m.out,S),chk=prep(JSON.parse(JSON.stringify(st2)));
+   if(chk.errs.length)throw SYE('merge','Rezultatul îmbinării nu a trecut validarea ('+chk.errs[0]+'). Nu s-a modificat nimic.');
+   const loss=importLoss(S,chk.d);if((loss.years.length||loss.plans.length||loss.credit||loss.recs)&&!opt.cloud)throw SYE('merge','Îmbinarea ar elimina un an fiscal, un plan fiscal, înregistrări fiscale sau creditul existent. Nu s-a modificat nimic.');
+   const ap=await syApplyLocal(chk.d,rev0,pulledBase,session);
+   if(SY!==session)throw SYE('local','Sesiunea s-a schimbat.');
+   if(ap==='ok'){
+    for(const c of m.st.conf)if(c.win==='remote')SY.conf.unshift({...c,at:new Date().toISOString()});
+    SY.conf=SY.conf.slice(0,50);
+    if(!syStore())throw SYE('local','Verifică spațiul local înainte de a continua.')
+   }
+   if(ap==='stale')continue;
+   if(ap!=='ok')throw SYE('local',ap.startsWith('fail:')?ap.slice(5):'Copia de siguranță locală nu a putut fi verificată. Nu s-a modificat nimic.')
+  }
+  let sha=rd?rd.sha:null;
+  if(m.remoteChanged){
+   const rec={};for(const [k,v] of m.out)rec[k]={v,t:m.tm[k]||Date.now()};
+   const text=await syEncrypt({sv:1,schema:SCHEMA,app:APP,dev:SY.dev,at:new Date().toISOString(),rec},SY);
+   try{sha=await syWrite(session,text,sha,'sync '+new Date().toISOString())}catch(e){if(e.kind==='cas')continue;throw e}
+  }
+  if(SY!==session)throw SYE('local','Sesiunea s-a schimbat.');
+  SY.sha=sha;syRebase(m.newBase);SY.allow=false;
+  SY.last={ok:new Date().toISOString(),err:null,st:{pull:m.st.pull,push:m.st.push,delLocal:m.st.delLocal,delRemote:m.st.delRemote,conf:m.st.conf.length}};
+  for(const c of m.st.conf)if(c.win!=='remote')SY.conf.unshift({k:c.k,win:c.win,lose:c.lose,at:SY.last.ok});SY.conf=SY.conf.slice(0,50);
+  syBackoff=0;if(!syStore())throw SYE('local','Confirmarea locală nu s-a salvat. Verifică spațiul disponibil.');return{ok:true,pulled:m.st.pull,pushed:m.st.push,conflicts:m.st.conf.length}
+ }
+ throw SYE('cas','Cloud-ul se schimbă prea des. Reîncearcă peste puțin timp.')
+}
+const syLock=f=>navigator.locks?navigator.locks.request(KEY+'_sy',f):f();
+async function syncNow(reason,opt={}){
+ if(!SY)return{ok:false,kind:'off'};
+ if(syRun)return{ok:false,kind:'busy'};
+ if(reason!=='manual'&&reason!=='connect'&&SY.last.err&&SY_STOP.has(SY.last.err.kind))return{ok:false,kind:SY.last.err.kind};
+ if(busy||blocked||conflict){syQueue(8000);return{ok:false,kind:'local',msg:'Datele locale sunt ocupate sau blocate; reîncerc.'}}
+ if(navigator.onLine===false){SY.last.err={kind:'offline',msg:'Fără conexiune la internet. Modificările rămân pe dispozitiv și se trimit automat la reconectare.',at:new Date().toISOString()};syStore();syBadge();return{ok:false,kind:'offline'}}
+ syRun=true;syBadge();let r;
+ try{r=await syLock(()=>syCycle(opt))}catch(e){r=syFail(e)}finally{syRun=false}
+ syBadge();if(page==='sync')render();return r
+}
+
+/* --- connect / disconnect --- */
+function syForm(f,needConfirm){
+ if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(f.repo))return'Depozitul trebuie scris proprietar/nume, de exemplu utilizator/bolt-tracker-date.';
+ if(f.token.length<20||f.token.length>255||/\s/.test(f.token))return'Tokenul GitHub pare invalid (prea scurt sau conține spații).';
+ if([...f.pass].length<12)return'Parola de criptare trebuie să aibă cel puțin 12 caractere. Folosește o frază lungă, pe care o poți reține.';
+ if(needConfirm&&f.pass!==f.pass2)return'Cele două parole nu coincid.';
+ return''
+}
+function syPristine(){const a=syFlat(S),b=syFlat(DEF());if(a.size!==b.size)return false;for(const [k,e] of a){const x=b.get(k);if(!x||x.h!==e.h)return false}return true}
+const syDev=()=>'d'+Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>x.toString(16).padStart(2,'0')).join('');
+async function syConnect(f){
+ const c={repo:f.repo,token:f.token,branch:'main'};
+ const info=await syRepoInfo(c);c.branch=info.default_branch||'main';
+ const rd=await syRead(c);let salt,iter=SYITER,head=null;
+ if(rd){try{head=JSON.parse(rd.text)}catch(e){throw SYE('crypto','Fișierul din cloud nu este în formatul așteptat.')}
+  if(!syHeader(head))throw SYE('crypto','Fișierul din cloud nu este în formatul așteptat.');
+  salt=head.salt;iter=head.iter}
+ else salt=b64e(crypto.getRandomValues(new Uint8Array(16)));
+ const key=b64e(await syDerive(f.pass,b64d(salt),iter));
+ const cfg={v:1,on:true,repo:c.repo,token:c.token,branch:c.branch,key,salt,iter,dev:syDev(),base:{},dirty:{},sha:rd?rd.sha:null,last:{ok:null,err:null},conf:[],allow:false};
+ if(rd){const remoteState=await syDecrypt(rd.text,cfg);if(remoteState.schema>SCHEMA)throw SYE('merge','Schema din cloud este mai nouă. Actualizează aplicația.');} // wrong password is detected here, before anything is stored
+ return{cfg,remote:!!rd}
+}
+function syChoose(cfg){ // first link of a device that already holds data
+ return new Promise(res=>{const m=$('#m');m.style.display='flex';
+  m.innerHTML='<div><p style="color:var(--tx)"><b>În cloud există deja date.</b><br>Acest dispozitiv conține și el date proprii ('+S.shifts.filter(x=>!x.demo).length+' ture, '+S.exp.filter(x=>!x.demo).length+' cheltuieli). Alege:<br><br><b>Folosește cloud</b>: datele de aici sunt înlocuite cu cele din cloud (copia anterioară se păstrează).<br><b>Îmbină</b>: se adaugă înregistrările lipsă; la aceeași înregistrare sau la setări câștigă cloud.</p><button class="p" id="sy_c">Folosește cloud</button><button id="sy_m">Îmbină</button><button id="sy_x">Anulează</button></div>';
+  const done=v=>{m.style.display='none';res(v)};$('#sy_c').onclick=()=>done('cloud');$('#sy_m').onclick=()=>done('merge');$('#sy_x').onclick=()=>done(null)})
+}
+function blockingSync(){
+ if(blocked||conflict||busy){ask('Restabilește datele locale sau reîncarcă pagina înainte de conectare.',()=>{});return true}
+ return false
+}
+async function syStart(f){
+ if(syRun||syConnecting||SY||blockingSync())return;syConnecting=true;syMsg='Se verifică depozitul și parola…';render();
+ try{
+  if(mode!=='local')throw SYE('cfg','Sincronizarea necesită stocarea locală a browserului.');
+  const old=sySaved;
+  if(lost&&!old&&syPristine()===false)throw SYE('local','Verifică datele locale înainte de conectare.');
+  if(old&&f.repo!==old.repo)throw SYE('cfg','Dezactivează mai întâi conexiunea precedentă.');
+  const{cfg,remote}=await syConnect(f);let how='create';
+  if(lost&&!remote)throw SYE('local','Nu există date la distanță pentru recuperare. Importă un backup.');
+  if(old&&(!remote||cfg.salt!==old.salt||cfg.branch!==old.branch))throw SYE('cfg','Fișierul, ramura sau cheia s-a schimbat. Verifică istoricul înainte de reconectare.');
+  if(old&&!lost&&await ST.get(KEY)){
+   Object.assign(cfg,{dev:old.dev,base:old.base,dirty:old.dirty,last:old.last,conf:old.conf});how='resume'
+  }else if(remote){how=syPristine()?'cloud':await syChoose(cfg);if(!how){syMsg='';return render()}}
+  SY=cfg;if(how==='merge')for(const [k,e] of syFlat(S))SY.dirty[k]=[e.h,0];
+  if(!syStore()){SY=null;throw SYE('cfg','Setările de sincronizare nu au putut fi salvate pe acest dispozitiv.')}
+  syMsg='';const r=await syncNow('connect',{cloud:how==='cloud'});
+  if(!r.ok){const msg=r.msg||'Sincronizare în așteptare';
+   if(how==='cloud'&&!cfg.last.ok){syForget();if(old){sySaved=old;localStorage.setItem(SYK,JSON.stringify(old))}}
+   render();return ask('Sincronizare incompletă. '+esc(msg),()=>{})}
+  render()
+ }catch(e){syMsg='';render();ask(esc(e&&e.message?e.message:'Conectarea nu a reușit.')+'<br>Verifică starea locală înainte de a continua.',()=>{})}
+ finally{syConnecting=false}
+}
+function syOff(){
+ if(syRun||syConnecting)return ask('Așteaptă finalizarea sincronizării.',()=>{});
+ ask('Dezactivezi sincronizarea pe acest dispozitiv? Tokenul și cheia se șterg de aici. Datele locale și fișierul din cloud rămân neschimbate; backupurile JSON rămân disponibile.',()=>{
+  syForget()})
+}
+async function syRetoken(token){
+ if(token.length<20||/\s/.test(token))return ask('Tokenul pare invalid.',()=>{});
+ try{const c=Object.assign({},SY,{token});await syRepoInfo(c);SY.token=token;SY.last.err=null;syStore();syBadge();render();syncNow('manual')}
+ catch(e){ask(esc(e.message),()=>{})}
+}
+
+/* --- history (git versions of the encrypted file) and conflict list --- */
+async function syHistLoad(){
+ try{const r=await syApi(SY,'/repos/'+SY.repo+'/commits?path='+encodeURIComponent(SYPATH)+'&sha='+encodeURIComponent(SY.branch)+'&per_page=15');await syCheck(r);const j=await r.json();
+  SYH=j.map(c=>({sha:c.sha,at:(c.commit&&c.commit.committer&&c.commit.committer.date)||''}))}
+ catch(e){SYH=[];ask(esc(e.message),()=>{})}
+ render()
+}
+async function syRestoreAt(i){
+ const h=SYH[+i];if(!h)return;
+ try{const rd=await syRead(SY,h.sha);if(!rd)throw SYE('repo','Versiunea nu mai există.');const p=await syDecrypt(rd.text,SY);
+  if(p.schema>SCHEMA)throw SYE('merge','Versiune din cloud mai nouă. Actualizează aplicația.');
+  const st=syBuild(new Map(Object.entries(p.rec).map(([k,x])=>[k,x.v])),S);
+  await doImport(JSON.stringify(Object.assign({app:APP,exportedAt:new Date().toISOString()},st)))}
+ catch(e){ask(esc(e.message),()=>{})}
+}
+function syLabel(k){
+ const p=k.split('/'),n={shift:'Tură',exp:'Cheltuială',vat:'TVA intracomunitar',cfg:'Setări','an':'Analiză'}[p[0]]||p[0],x=p[0]==='shift'?S.shifts.find(y=>y.id===p[1]):p[0]==='exp'?S.exp.find(y=>y.id===p[1]):null;
+ return n+(x&&x.date?' · '+dateL(x.date):'')
+}
+async function syUseLost(i){
+ const c=SY.conf[+i];if(!c)return;
+ const m=new Map([...syFlat(S)].map(([k,e])=>[k,e.v]));if(c.lose===null)m.delete(c.k);else m.set(c.k,c.lose);
+ const chk=prep(JSON.parse(JSON.stringify(syBuild(m,S))));if(chk.errs.length)return ask('Versiunea nu poate fi aplicată: '+esc(chk.errs[0]),()=>{});
+ const loss=importLoss(S,chk.d);if(loss.years.length||loss.plans.length||loss.credit||loss.recs)return ask('Aplicarea ar elimina date fiscale. Nu s-a modificat nimic.',()=>{});
+ const rev0=S.meta.rev,ap=await syApplyLocal(chk.d,rev0,Object.assign({},SY.base));
+ if(ap!=='ok')return ask('Nu s-a putut aplica versiunea ('+esc(ap)+'). Nu s-a modificat nimic.',()=>{});
+ if(!SY)return;SY.conf.splice(+i,1);syStore();render();syQueue(3000)
+}
+
+/* --- interface --- */
+function syErrText(e){
+ return({auth:'Autentificare respinsă sau expirată',repo:'Depozit inaccesibil',crypto:'Parolă sau fișier cloud invalid',merge:'Îmbinare oprită',local:'Date locale ocupate',mass:'Ștergere masivă de confirmat',cfg:'Configurare invalidă',net:'Fără conexiune, în așteptare',offline:'Offline, în așteptare',rate:'Limită GitHub, reîncerc',srv:'GitHub indisponibil, reîncerc',cas:'Cloud ocupat, reîncerc',api:'Eroare GitHub'})[e.kind]||'Eroare de sincronizare'
+}
+function syStatus(){
+ if(syStorageError)return{c:'bad',t:'Setările sincronizării nu s-au salvat. Verifică spațiul local și exportă datele.'};
+ if(!SY)return sySaved?{c:'warn',t:'Sincronizare blocată. Reintrodu tokenul și parola în Mai mult → Sincronizare.'}:null;const n=Object.keys(SY.dirty).length,e=SY.last.err;
+ if(syRun)return{c:'',t:'Sincronizare în curs…'};
+ if(e)return{c:SY_STOP.has(e.kind)?'bad':'warn',t:syErrText(e)+(n?' · '+n+' modificări în așteptare':'')};
+ if(n)return{c:'warn',t:n+' modificări în așteptare de sincronizare'};
+ return{c:'',t:'Sincronizat '+(SY.last.ok?fdt(SY.last.ok,''):'')}
+}
+function syBadge(){const el=$('#sb');if(!el)return;const s=syStatus();el.innerHTML=s?'<div class="bn '+s.c+'">☁ '+esc(s.t)+'</div>':''}
+function syncPg(){
+ if(mode!=='local')return '<h2>Sincronizare</h2><div class="cd"><p>Sincronizarea necesită stocarea locală a browserului și nu este disponibilă în acest mediu.</p></div>';
+ if(!SY)return '<h2>Sincronizare Mac–iPhone</h2><div class="cd">'+(sySaved?'<b>Blocată</b><p>Reconectează același depozit pentru a relua sincronizarea. Dezactivarea șterge istoricul local de sincronizare și conflictele.</p><button data-a="sy_off">Dezactivează sincronizarea</button>':'<b>Dezactivată</b>')+'<p>Tokenul și cheia sunt folosite doar în memoria filei. La reîncărcare introdu din nou tokenul și parola. Datele locale și backupurile JSON nu sunt criptate.</p></div>'+
+ '<div class="cd"><b>Cum funcționează</b><p>Datele sunt criptate pe dispozitiv (AES-256-GCM, cheie din parola ta) și trimise într-un depozit GitHub PRIVAT. GitHub vede doar un fișier criptat. Dacă pierzi parola, datele din cloud nu pot fi recuperate; backupurile JSON manuale rămân singura copie independentă.</p>'+
+ '<p>Ai nevoie de: un depozit privat în contul tău GitHub (gratuit), un token cu acces doar la acel depozit (Contents: citire și scriere) și o parolă de cel puțin 12 caractere. Pașii exacți sunt în documentația livrată.</p>'+
+ '<label>Depozit (proprietar/nume)<input id="sy_repo" value="'+esc(sySaved?.repo||'')+'" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="utilizator/nume-depozit"></label>'+
+ '<label>Token GitHub (fine-grained)<input id="sy_token" type="password" autocomplete="off" spellcheck="false"></label>'+
+ '<label>Parolă de criptare (minimum 12 caractere)<input id="sy_pass" type="password" autocomplete="new-password"></label>'+
+ '<label>Repetă parola<input id="sy_pass2" type="password" autocomplete="new-password"></label>'+
+ (syMsg?'<p>'+esc(syMsg)+'</p>':'')+'<button class="p" data-a="sy_connect">Conectează</button></div>';
+ const s=syStatus(),e=SY.last.err,n=Object.keys(SY.dirty).length;
+ return '<h2>Sincronizare Mac–iPhone</h2><div class="cd"><b>Activă</b>'+rw('Stare',esc(s.t))+rw('Ultima sincronizare reușită',fdt(SY.last.ok,'încă niciuna'))+rw('Depozit',esc(SY.repo))+rw('Dispozitiv',esc(SY.dev))+rw('Modificări în așteptare',n)+
+ (SY.last.st?rw('Ultima rulare',esc('descărcate '+SY.last.st.pull+' · trimise '+SY.last.st.push+' · conflicte '+SY.last.st.conf)):'')+
+ (e?'<p style="color:var(--w)">'+esc(e.msg)+'</p>':'')+
+ (e&&e.kind==='merge'?'<button class="p" data-a="sy_keep">Păstrează datele de aici (le retrimit în cloud)</button><button class="d" data-a="sy_cloud">Acceptă starea din cloud (înlocuiește datele de aici)</button>':'')+
+ (e&&e.kind==='mass'?'<button class="d" data-a="sy_allow">Confirm ștergerea și continui</button>':'')+
+ (e&&['auth'].includes(e.kind)?'<label>Token nou<input id="sy_newtoken" type="password" autocomplete="off"></label><button class="p" data-a="sy_retoken">Actualizează tokenul</button>':'')+
+ '<button class="p" data-a="sy_now">Sincronizează acum</button><button data-a="sy_hist">Versiuni anterioare</button><button class="d" data-a="sy_off">Dezactivează sincronizarea</button></div>'+
+ (SYH.length?'<div class="cd"><b>Versiuni anterioare din cloud</b><p>Restaurarea trece prin aceleași confirmări ca un import și nu șterge istoricul din cloud.</p>'+SYH.map((h,i)=>'<div class="row"><span>'+esc(fdt(h.at,h.sha.slice(0,7)))+'</span><button data-a="sy_restore" data-i="'+i+'">Restaurează</button></div>').join('')+'</div>':'')+
+ (SY.conf.length?'<div class="cd"><b>Conflicte rezolvate automat ('+SY.conf.length+')</b><p>Câștigă modificarea mai recentă; cealaltă versiune se păstrează aici. O modificare nu este pierdută în favoarea unei ștergeri.</p>'+SY.conf.slice(0,50).map((c,i)=>'<div class="row"><span>'+esc(syLabel(c.k))+' · a câștigat '+(c.win==='local'?'versiunea de aici':'cea din cloud')+'</span><button data-a="sy_use" data-i="'+i+'">'+(c.lose===null?'Șterge':'Folosește cealaltă')+'</button></div>').join('')+'</div>':'')
+}
+document.addEventListener('click',async e=>{
+ const a=e.target.dataset&&e.target.dataset.a;if(!a||!a.startsWith('sy_')||a.length<4)return;
+ if(a==='sy_connect'){if(syConnecting||SY)return;const f={repo:$('#sy_repo').value.trim(),token:$('#sy_token').value.trim(),pass:$('#sy_pass').value,pass2:$('#sy_pass2')?$('#sy_pass2').value:''};
+  const err=syForm(f,true);if(err)return ask(esc(err),()=>{});return syStart(f)}
+ if(a==='sy_now')return syncNow('manual');
+ if(a==='sy_off')return syOff();
+ if(a==='sy_hist')return syHistLoad();
+ if(a==='sy_restore')return syRestoreAt(e.target.dataset.i);
+ if(a==='sy_use'){
+  const i=e.target.dataset.i,c=SY?.conf[+i];if(!c)return;
+  if(c.lose===null)return ask('Confirmi ștergerea înregistrării din conflict?',()=>{if(SY?.conf[+i]===c)syUseLost(i)});
+  return syUseLost(i)
+ }
+ if(a==='sy_retoken')return syRetoken($('#sy_newtoken').value.trim());
+ if(a==='sy_keep'){SY.last.err=null;syStore();return syncNow('manual',{keep:true})}
+ if(a==='sy_cloud'){const expected=syConfirm;return ask('Datele de pe acest dispozitiv care nu sunt în cloud se pierd, iar anul fiscal, planul sau creditul lipsă din cloud se elimină și aici. Se păstrează o copie anterioară (Date și backup). Continui?',()=>syncNow('manual',{cloud:true,expected}),'CLOUD')}
+ if(a==='sy_allow'){if(!SY||syRun||!syApproval)return;SY.allow=true;SY.last.err=null;syStore();return syncNow('manual')}
+});
+window.addEventListener('online',()=>{if(SY)syQueue(1500)});
+document.addEventListener('click',e=>{const t=e.target.closest?e.target.closest('[data-a]'):null,a=t&&t.dataset.a;if(a==='qShift'||a==='qExp'){page=a==='qShift'?'shifts':'exp';render();const b=document.querySelector('[data-a="'+(a==='qShift'?'sNew':'eNew')+'"]');if(b)b.click()}});
+document.addEventListener('keydown',e=>{const m=document.getElementById('m');if(e.key==='Escape'&&m&&m.style.display!=='none'&&m.style.display!==''){const n=document.getElementById('no');if(n)n.click()}else if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.go){e.preventDefault();e.target.click()}});
+document.addEventListener('visibilitychange',()=>{if(!SY)return;if(document.visibilityState==='visible')syQueue(1500);else if(Object.keys(SY.dirty).length)syncNow('hidden')});
+
 
 /* ---- pornire ---- */
 (async()=>{mode=detect();let raw=null;const W0='Datele salvate nu au putut fi citite, sunt invalide sau provin dintr-o versiune mai nouă. Salvarea este oprită ca să nu le suprascrie. Poți importa un backup.';
@@ -996,9 +2057,12 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
    else{S=r.d;await save();recovered={s:S.shifts.length,e:S.exp.length,at:S.meta.saved}}}
   else{S=r.d;recovered={s:S.shifts.length,e:S.exp.length,at:S.meta.saved}}}
  if(mode!=='none'&&!blocked){try{hasPrev=!!(await ST.get(KEY+'_prev'))}catch(e){}}
- if(mode==='local'&&!raw&&!blocked){try{lost=JSON.parse(localStorage.getItem(KEY+'_c')).s===1}catch(e){}}
+ if(mode==='local'&&!raw&&!blocked){try{lost=!!localStorage.getItem(SYK)||JSON.parse(localStorage.getItem(KEY+'_c'))?.s===1}catch(e){}}
  if(!raw&&!blocked&&!lost&&mode!=='none')await save();
- window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){conflict=true;banner()}});
+ window.addEventListener('storage',e=>{if(e.key===SYK||e.key===null){clearTimeout(syTimer);syLoad();syBadge();if(page==='sync')render()}
+ if(e.key===KEY||e.key===null){conflict=true;banner()}});
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().then(r=>{pers=!!r;if(page==='data')render()}).catch(()=>{});
+ try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+ if(mode==='local')syLoad();syBadge()
  render()})();
 </script></body></html>
